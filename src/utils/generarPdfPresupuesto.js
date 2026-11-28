@@ -1,5 +1,5 @@
 import { EMISOR, fechaAR, pesosPDF, validarPresupuesto, nombreArchivo } from '../utils/presupuestosSii';
-import { LOGO_COTIZACIÓN } from '../assets/logoPresupuesto';
+import { LOGO_PRESUPUESTO } from '../assets/logoPresupuesto';
 
 const MM={ancho:210,alto:297,izquierda:8,derecha:202};
 const t=(pdf,text,x,y,size=8,options={})=>{
