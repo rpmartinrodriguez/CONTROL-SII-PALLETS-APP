@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import { EMISOR, ITEM_VACIO, calcularPresupuesto, validarPresupuesto,numeroCotizacion, nombreArchivo,fechaAR, pesosPDF, COTIZACION_INICIO } from './presupuestosSii.js';
 
 const quote = {
@@ -57,4 +58,13 @@ test('Datos fijos del emisor y formato ARS',()=>{
  assert.equal(EMISOR.inicioActividades,'01/09/2022');
  assert.ok(pesosPDF(123456).includes('1.234,56'));
  assert.equal(ITEM_VACIO().cantidad,'1');
+});
+
+test('el generador PDF importa y utiliza el logo documental existente',()=>{
+ const fuente=readFileSync(new URL('./generarPdfPresupuesto.js',import.meta.url),'utf8');
+ const asset=readFileSync(new URL('../assets/logoPresupuesto.js',import.meta.url),'utf8');
+ const importacion=fuente.match(/import\s*\{\s*([A-Z_ÁÉÍÓÚ]+)\s*\}\s*from\s*['"]\.\.\/assets\/logoPresupuesto['"]/);
+ assert.ok(importacion,'El generador debe importar el logo desde el asset original');
+ assert.match(asset,new RegExp('export\\s+const\\s+'+importacion[1]+'\\s*='));
+ assert.ok(fuente.includes('image.src='+importacion[1]),'El generador debe usar el identificador que importó');
 });
