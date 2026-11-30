@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { collection, addDoc, updateDoc, deleteDoc, doc, setDoc } from "firebase/firestore";
+import { exigirConexion } from '../utils/offlineGuard';
 import { db } from '../firebase';
 import { formatMoney, handleReportAction } from '../utils/helpers';
 import { 
@@ -35,6 +36,7 @@ export default function Pallets({ theme, produccionMensual, costosMadres, pallet
 
     const addCostoMadre = async (e) => {
         e.preventDefault();
+        if(!exigirConexion('guardar costos de pallets'))return;
         let pie2_unitario = 0;
         let costo_unitario = 0;
         
@@ -83,7 +85,8 @@ export default function Pallets({ theme, produccionMensual, costosMadres, pallet
         setShowAddForm(false);
     };
 
-    const deleteCostoMadre = async (id) => { 
+    const deleteCostoMadre = async (id) => {
+        if(!exigirConexion('eliminar costos de pallets'))return;
         if(confirm('¿Eliminar Costo Madre?')) await deleteDoc(doc(db, 'costos_madres_sii', 'main_list', 'items', id)); 
     };
 
@@ -112,6 +115,7 @@ export default function Pallets({ theme, produccionMensual, costosMadres, pallet
     };
 
     const savePalletTemplate = async () => {
+        if(!exigirConexion('guardar un modelo de pallet'))return;
         if (!newPallet.nombre) return alert('Ponle un nombre al pallet.');
         const totals = getPalletTotals(newPallet.items);
         const dataToSave = {
@@ -134,7 +138,8 @@ export default function Pallets({ theme, produccionMensual, costosMadres, pallet
         setShowAddForm(false);
     };
     
-    const deletePalletTemplate = async (id) => { 
+    const deletePalletTemplate = async (id) => {
+        if(!exigirConexion('eliminar un modelo de pallet'))return;
         if(confirm('¿Eliminar modelo de Pallet?')) await deleteDoc(doc(db, 'pallets_templates_sii', 'main_list', 'items', id)); 
     };
 
@@ -163,6 +168,7 @@ export default function Pallets({ theme, produccionMensual, costosMadres, pallet
     };
 
     const saveQuote = async () => {
+        if(!exigirConexion('registrar una cotización de pallets'))return;
         if (!newQuote.cliente) return alert('Ingresa el cliente.');
         const totals = getQuoteTotals(newQuote.items);
         const dataToSave = {
@@ -186,7 +192,8 @@ export default function Pallets({ theme, produccionMensual, costosMadres, pallet
         setShowAddForm(false);
     };
     
-    const deleteQuote = async (id) => { 
+    const deleteQuote = async (id) => {
+        if(!exigirConexion('eliminar una cotización'))return;
         if(confirm('¿Eliminar Cotización?')) await deleteDoc(doc(db, 'presupuestos_sii', 'main_list', 'items', id)); 
     };
 
@@ -293,6 +300,7 @@ export default function Pallets({ theme, produccionMensual, costosMadres, pallet
                                 onChange={(e) => {
                                     // Esta función se puede mantener aquí para sincronizar la vista local, 
                                     // pero idealmente, se enviaría el dato al padre o se guarda directamente
+                                    if(!exigirConexion('actualizar la producción mensual'))return;
                                     const value = parseInt(e.target.value) || 1;
                                     setDoc(doc(db, 'config_sii', 'general'), { produccionMensual: value }, { merge: true });
                                 }}
