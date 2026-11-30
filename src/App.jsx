@@ -27,6 +27,7 @@ const PresupuestosPDF = lazy(() => import('./pages/PresupuestosPDF'));
 const TransferenciaFirestore = lazy(() => import('./pages/TransferenciaFirestore'));
 import { conectarBasesOriginales } from './utils/conectarFirebaseOriginales';
 import { solicitarChequeoPush } from './utils/pushClient';
+import { exigirConexion } from './utils/offlineGuard';
 import { anularCobrosDeFactura, corregirMedioCobro, MEDIOS_COBRO, nombreMedioCobro } from './utils/gestionarCobros';
 import { abrirVisorImpresion } from './utils/visorImpresion';
 
@@ -47,6 +48,17 @@ export default function App() {
     },[sidebarMinimizado]); // Inicia en la nueva pestaña de Pagos
     const [user, setUser] = useState(null);
     const [authReady,setAuthReady] = useState(false);
+    const [online,setOnline]=useState(()=>typeof navigator==='undefined'||navigator.onLine);
+    useEffect(()=>{
+        const connect=()=>setOnline(true);
+        const disconnect=()=>setOnline(false);
+        window.addEventListener('online',connect);
+        window.addEventListener('offline',disconnect);
+        return ()=>{
+            window.removeEventListener('online',connect);
+            window.removeEventListener('offline',disconnect);
+        };
+    },[]);
     const pagosAvanzados = usePagosReales(!LOGIN_REQUIRED || !!user); // No consultar finanzas antes del login
     const pagosIframeRef = useRef(null); 
     const [payItems, setPayItems] = useState([]); 
@@ -928,6 +940,7 @@ export default function App() {
     // =====================================
     const addBankAction = async (e) => {
         e.preventDefault();
+        if(!exigirConexion('agregar un banco'))return;
         if(!newBank.trim()) return;
         await addDoc(collection(db, 'bancos_sii', 'main_list', 'items'), { 
             name: newBank.trim(), 
@@ -937,6 +950,7 @@ export default function App() {
     };
     
     const deleteBankAction = async (id) => {
+        if(!exigirConexion('eliminar un banco'))return;
         if(confirm("¿Eliminar este banco?")) {
             await deleteDoc(doc(db, 'bancos_sii', 'main_list', 'items', id));
         }
@@ -944,6 +958,7 @@ export default function App() {
 
     const handleAddAction = async (e) => {
         e.preventDefault();
+        if(!exigirConexion('registrar o editar movimientos'))return;
         let targetCollection = 'cheques_public_shared';
         if(mode === 'collect') targetCollection = 'cobros_public_shared'; 
         if(mode === 'wallet') targetCollection = 'cartera_public_shared'; 
@@ -983,6 +998,7 @@ export default function App() {
 
     const handleCashAddAction = async (e) => {
         e.preventDefault();
+        if(!exigirConexion('registrar movimientos de caja'))return;
         let desc = newItem.payee; 
         if(newItem.cashType === 'close') {
             const sortedDesc = [...cashItems].sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -1017,6 +1033,7 @@ export default function App() {
     };
 
     const confirmPaymentAction = async () => {
+        if(!exigirConexion('confirmar un cobro'))return;
         if(!paymentModal.item) return; 
         const item = paymentModal.item;
         let collectionName = 'gastos_public_shared'; 
@@ -1042,6 +1059,7 @@ export default function App() {
     // Solo opera sobre facturas de Cobros. Un único documento en transacción.
     // Anular TODOS los movimientos reabre la factura y conserva auditoría.
     const anularCobroAction = async item => {
+        if(!exigirConexion('anular un cobro'))return;
         if(operandoCobro || item.type!=='collect' || item.status!=='paid')return;
         if(!window.confirm('¿Anular todos los cobros de la factura '+(item.number||'sin número')+
             '? La factura volverá a Pendientes por su importe total. Se conservará el registro de la anulación.'))return;
@@ -1076,6 +1094,7 @@ export default function App() {
         setErrorCobro('');
     };
     const guardarEdicionCobro = async () => {
+        if(!exigirConexion('corregir un cobro'))return;
         if(!edicionCobro || operandoCobro)return;
         if(edicionCobro.method===edicionCobro.anterior.method &&
             edicionCobro.proof.trim()===String(edicionCobro.anterior.proof||'').trim()){
@@ -1108,6 +1127,7 @@ export default function App() {
     const markPartialPaymentAction = async (item) => { setPaymentModal({ isOpen: true, item: item, method: 'transfer', proof: '', type: 'partial', amount: '' }); };
     
     const deleteItemAction = async (item) => {
+        if(!exigirConexion('eliminar un movimiento'))return;
         if(!confirm('¿Eliminar?')) return;
         let collectionName = 'cobros_public_shared'; 
         if(item.type === 'wallet') collectionName = 'cartera_public_shared'; 
@@ -1189,6 +1209,10 @@ export default function App() {
     }, [mode, showAddForm, editingId]);
 
     const cerrarSesionSii=async()=>{
+        if(!online){
+            window.alert('Para cerrar sesión y desvincular las notificaciones de este equipo, conectate primero a Internet.');
+            return;
+        }
         try{
             await desvincularPushDeEsteEquipo();
         }catch(error){
@@ -1213,19 +1237,40 @@ export default function App() {
     return (
         <div className={'sii-pro-app w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
             <ProWorkspace mode={mode} onNavigate={changeMode} onOpenNotification={abrirDesdeNotificacion}
-              user={LOGIN_REQUIRED?user:null} onLogout={cerrarSesionSii}
+              user={LOGIN_REQUIRED?user:null} onLogout={cerrarSesionSii} online={online}
               collectItems={collectItems} payItems={payItems} pagosAvanzados={pagosAvanzados}
               searchTerm={searchTerm} setSearchTerm={setSearchTerm}
               sidebarMinimizado={sidebarMinimizado} setSidebarMinimizado={setSidebarMinimizado} />
             {/* Contenedor sin márgenes estrictos */}
             <div className="sii-pro-main">
+                {!online&&<div role="status" className="mb-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 p-3 sm:p-4 text-sm">
+                    <strong className="block">Sin conexión · Modo consulta</strong>
+                    Estás viendo los datos que se sincronizaron previamente en este dispositivo.
+                    Podés buscar registros, consultar saldos y preparar una cotización como borrador local.
+                    Para confirmar cobros, pagos, anulaciones o emitir cotizaciones oficiales necesitás Internet.
+                </div>}
                 
                 <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm">Cargando sección de SII PALLETS…</div>}>
                 {/* PORTAL A PANTALLA COMPLETA: APLICACIÓN AVANZADA DE PAGOS */}
-                {mode === 'pay' && (
+                {mode === 'pay' && (online?
                     <div className="w-full h-[calc(100dvh-190px)] min-h-[320px] md:h-[calc(100vh-140px)] bg-white sm:rounded-2xl shadow-xl overflow-hidden animate-fade-in border-0 sm:border border-gray-200">
                         <iframe ref={pagosIframeRef} src="/pagos.html" title="Control de Pagos Avanzado" onLoad={()=>{if(focoPago)pagosIframeRef.current?.contentWindow?.postMessage({type:'SII_FOCUS_PAYMENT_V1',text:focoPago},window.location.origin);}} className="w-full h-full border-none outline-none bg-[#f8fafc]"></iframe>
-                    </div>
+                    </div>:
+                    <section className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-6 shadow-sm space-y-3">
+                        <h2 className="font-black text-xl text-slate-900">Pagos · Consulta sin Internet</h2>
+                        <p className="text-sm text-slate-600">Listado local de los últimos datos de Pagos disponibles. No se pueden registrar, editar ni cancelar pagos sin conexión.</p>
+                        {pagosAvanzados.error&&<p className="text-sm text-amber-800">{pagosAvanzados.error}</p>}
+                        {!pagosAvanzados.items.length?<p className="text-sm text-slate-500">No hay pagos almacenados en este dispositivo. Abrí Pagos una vez con Internet para descargarlos.</p>:
+                            <div className="max-h-[65dvh] overflow-auto divide-y divide-slate-100">
+                                {pagosAvanzados.items.map((p,i)=><div key={p.id||i} className="flex flex-wrap justify-between gap-2 py-3">
+                                    <div className="min-w-0">
+                                        <strong className="text-sm text-slate-900">{p.nombre||p.proveedor||'Sin proveedor'}</strong>
+                                        <p className="text-xs text-slate-500">N.º {p.nro||'—'} · {p.fechaVencimiento||p.fecha||'Sin fecha'} · {p.estado||'Pendiente'}</p>
+                                    </div>
+                                    <strong className="text-sm text-slate-900">{formatMoney(Number(p.importe)||0)}</strong>
+                                </div>)}
+                            </div>}
+                    </section>
                 )}
 
                 {mode === 'quotesPDF' && <PresupuestosPDF />}
