@@ -20,7 +20,7 @@ const modules = [
 ];
 const pesos = number => new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(Number(number)||0);
 const out = list => list.filter(item=>item.status !== 'paid');
-export default function ProWorkspace({mode,onNavigate,onOpenNotification,collectItems,payItems,pagosAvanzados,searchTerm,setSearchTerm,sidebarMinimizado,setSidebarMinimizado,user,onLogout}) {
+export default function ProWorkspace({mode,onNavigate,onOpenNotification,collectItems,payItems,pagosAvanzados,searchTerm,setSearchTerm,sidebarMinimizado,setSidebarMinimizado,user,onLogout,online=true}) {
   const [pushAbierto,setPushAbierto] = useState(false);
   const resumen = useMemo(()=>{
     const cobros = out(collectItems);
@@ -55,7 +55,7 @@ export default function ProWorkspace({mode,onNavigate,onOpenNotification,collect
           {mode===id&&<span className="sii-pro-navdot" aria-hidden="true"/>}
         </button>)}
       </div>
-      <div className="sii-pro-sidefoot"><span className="sii-pro-live"/><span className="sii-sidebar-text"> FIREBASE EN LÍNEA <small className="block mt-1 text-slate-400">{user?.email||'Cuenta personal · SII PRO'}</small></span></div>
+      <div className="sii-pro-sidefoot"><span className="sii-pro-live"/><span className="sii-sidebar-text">{online?'RED DISPONIBLE':'SIN CONEXIÓN'}<small className="block mt-1 text-slate-400">{user?.email||'Cuenta personal · SII PRO'}</small></span></div>
     </aside>
     <div className="sii-pro-topline">
       <div className="flex items-center gap-3 min-w-0">
@@ -63,7 +63,7 @@ export default function ProWorkspace({mode,onNavigate,onOpenNotification,collect
         <div className="min-w-0"><span className="sii-pro-eyebrow">SII PALLETS / SISTEMA OPERATIVO</span><p className="text-sm font-black tracking-wide text-slate-900 md:text-base truncate">Panel de operaciones</p></div>
       </div>
       <div className="flex items-center gap-2">
-        <span className="sii-pro-connection"><span className="sii-pro-live"/> En línea</span>
+        <span className="sii-pro-connection"><span className="sii-pro-live"/> {online?'En línea':'Sin conexión'}</span>
         <CentroNotificaciones onOpen={onOpenNotification}/>
         <button onClick={()=>setPushAbierto(v=>!v)} className="sii-pro-action">Notificaciones <span className="hidden sm:inline">push</span></button>
         {user&&<button type="button" className="sii-pro-action" onClick={onLogout}
