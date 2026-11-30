@@ -1,5 +1,5 @@
 import React, {useEffect,useMemo,useState,useRef} from 'react';
-import { addDoc, collection, doc, onSnapshot, runTransaction, serverTimestamp, updateDoc, deleteDoc } from 'firebase/firestore';
+import { addDoc, collection, doc, onSnapshot, runTransaction, serverTimestamp, updateDoc, deleteDoc, getDocFromServer } from 'firebase/firestore';
 import { db } from '../firebase';
 import { buscarCotizaciones } from '../utils/busquedaCotizaciones';
 import { solicitarChequeoPush } from '../utils/pushClient';
@@ -55,6 +55,8 @@ export default function PresupuestosPDF() {
   const [historialError,setHistorialError]=useState('');
   const [historialDesdeCache,setHistorialDesdeCache]=useState(false);
   const [busquedaGuardados,setBusquedaGuardados]=useState('');
+  const [verificandoNumero,setVerificandoNumero]=useState(false);
+  const [resultadoVerificacion,setResultadoVerificacion]=useState('');
   const [mostrarGuardados,setMostrarGuardados]=useState(false);
   const [clienteGuardadoAbierto,setClienteGuardadoAbierto]=useState('');
   const [vistaGuardados,setVistaGuardados]=useState('pendientes');
@@ -99,6 +101,30 @@ export default function PresupuestosPDF() {
       normalizarBusqueda(p.cliente?.razonSocial)===nombre)
       .sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||''))||String(b.numero||'').localeCompare(String(a.numero||'')));
   },[historial,clienteId,quote.cliente.razonSocial,quote.cliente.cuit]);
+  // Consulta exacta, únicamente a petición del usuario, cuando sospecha
+  // que una cotización no figura en el historial de este dispositivo.
+  const verificarNumeroFirebase=async()=>{
+    const numero=busquedaGuardados.trim();
+    if(!/^\d{4}-\d{8}$/.test(numero)){
+      setResultadoVerificacion('Ingresá el número completo, por ejemplo 0005-00000522.');
+      return;
+    }
+    if(sinConexion()){
+      setResultadoVerificacion('Sin conexión: no se puede verificar el registro en el servidor.');
+      return;
+    }
+    setVerificandoNumero(true);setResultadoVerificacion('');
+    try{
+      const snap=await getDocFromServer(doc(db,'historial_presupuestos_sii',numero));
+      if(snap.exists()){
+        setResultadoVerificacion('La cotización '+numero+' SÍ existe en Firebase. Se incorporó al listado local; revisá su estado y cliente.');
+        setHistorial(anterior=>anterior.some(p=>p.id===snap.id)?
+          anterior.map(p=>p.id===snap.id?{id:snap.id,...snap.data()}:p):
+          [...anterior,{id:snap.id,...snap.data()}]);
+      }else setResultadoVerificacion('La cotización '+numero+' NO está guardada actualmente en esta colección de Firebase. Puede no haberse emitido o haber sido eliminada.');
+    }catch(err){setResultadoVerificacion('No se pudo consultar Firebase: '+(err?.message||String(err)));}
+    finally{setVerificandoNumero(false);}
+  };
   const resultadosGuardados=useMemo(
     ()=>buscarCotizaciones(historial,busquedaGuardados),[historial,busquedaGuardados]);
   const tablero=useMemo(()=>{
@@ -503,7 +529,7 @@ export default function PresupuestosPDF() {
         <label className="block">
           <span className="sr-only">Buscar cotización por número, cliente, CUIT o nota OC</span>
           <input type="search" value={busquedaGuardados}
-            onChange={e=>setBusquedaGuardados(e.target.value)}
+            onChange={e=>{setBusquedaGuardados(e.target.value);setResultadoVerificacion('');}}
             placeholder="Buscar N.º 0005-00000522, cliente, CUIT u OC…"
             className={input} aria-label="Buscar en todas las cotizaciones"/>
         </label>
@@ -520,7 +546,16 @@ export default function PresupuestosPDF() {
       {busquedaGuardados.trim()&&resultadosGuardados.length===0&&<div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
         No se encontró una cotización con esa búsqueda dentro del historial cargado.
         Un salto de numeración no significa que esté pendiente: el número pudo reservarse sin guardar la cotización o el registro pudo haberse eliminado.
+        <div className="mt-3">
+          <button type="button" onClick={verificarNumeroFirebase}
+            disabled={verificandoNumero||sinConexion()}
+            className="rounded-lg bg-white border border-amber-300 px-3 py-2 text-xs font-bold text-amber-900 disabled:opacity-40">
+            {verificandoNumero?'Verificando…':'Verificar este número en Firebase'}
+          </button>
+          <span className="block mt-1 text-xs">Solo se consulta el número exacto cuando tocás el botón (una lectura puntual).</span>
+        </div>
       </div>}
+      {resultadoVerificacion&&<p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">{resultadoVerificacion}</p>}
       {gestionMensaje&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 p-3 text-sm">{gestionMensaje}</p>}
       {gestionError&&!gestionModal&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 text-rose-700 p-3 text-sm">{gestionError}</p>}
       <div className="grid grid-cols-2 gap-2 lg:hidden" role="tablist" aria-label="Estado de cotizaciones">
