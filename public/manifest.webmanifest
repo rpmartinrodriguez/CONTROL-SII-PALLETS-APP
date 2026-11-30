@@ -1,7 +1,7 @@
 {
   "name": "SII PALLETS APP",
   "short_name": "SII PALLETS",
-  "description": "Sistema de gestión financiera, caja, pallets y presupuestos",
+  "description": "Sistema de gestión financiera, caja, pallets y cotizaciones",
   "id": "/",
   "start_url": "/",
   "scope": "/",
