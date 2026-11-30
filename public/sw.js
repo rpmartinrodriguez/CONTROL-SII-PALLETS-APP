@@ -1,11 +1,53 @@
-// Service Worker de la PWA SII PALLETS, separado del worker FCM.
-// La versión se inserta en el build de Netlify para detectar cada actualización.
-const BUILD_VERSION = __SII_BUILD_VERSION__;
-self.addEventListener('install', event => {
-  event.waitUntil(self.skipWaiting());
+// PWA: caché versionada del código y recursos visuales, NUNCA de respuestas
+// de Firebase/Netlify ni de información financiera.
+const BUILD_VERSION=__SII_BUILD_VERSION__;
+const CACHE_NAME='sii-shell-'+BUILD_VERSION;
+const PRECACHE=__SII_PRECACHE__;
+self.addEventListener('install',event=>{
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    await cache.addAll(PRECACHE);
+    await self.skipWaiting();
+  })());
 });
-self.addEventListener('activate', event => {
-  event.waitUntil(self.clients.claim());
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    const names=await caches.keys();
+    await Promise.all(names.filter(n=>n.startsWith('sii-shell-')&&n!==CACHE_NAME)
+      .map(n=>caches.delete(n)));
+    await self.clients.claim();
+  })());
 });
-// Sin caché de documentos ni de Firebase: la app usa las últimas versiones
-// publicadas por Netlify y mantiene Firestore en tiempo real.
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if(request.method!=='GET')return;
+  const url=new URL(request.url);
+  if(url.origin!==self.location.origin)return;
+  // Consultas y funciones nunca se cachean como si fueran respuestas actuales.
+  if(url.pathname.startsWith('/.netlify/')||
+    url.pathname==='/version.json'||url.pathname==='/sw.js')return;
+  if(request.mode==='navigate'){
+    event.respondWith((async()=>{
+      try{
+        const response=await fetch(request);
+        if(response.ok){
+          const cache=await caches.open(CACHE_NAME);
+          await cache.put('/index.html',response.clone());
+        }
+        return response;
+      }catch{
+        return (await caches.match('/index.html'))||
+          new Response('Abrí la app con conexión al menos una vez para preparar el modo sin internet.',
+            {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+      }
+    })());
+    return;
+  }
+  if(url.pathname.startsWith('/assets/')||PRECACHE.includes(url.pathname)){
+    event.respondWith((async()=>{
+      const cached=await caches.match(request);
+      if(cached)return cached;
+      return fetch(request);
+    })());
+  }
+});
