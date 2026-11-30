@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 // Proyecto Firebase personal de SII PALLETS (rama de migración).
 // Todavía no contiene los datos migrados: no publicar en main hasta conciliar el respaldo.
@@ -15,4 +15,9 @@ export const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+// Almacena en el dispositivo los documentos ya consultados y permite releerlos
+// sin Internet. Firebase sincroniza los snapshots al volver la conexión.
+// Solo habilitar en equipos de confianza: la caché contiene datos comerciales.
+export const db = initializeFirestore(app,{
+    localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})
+});
