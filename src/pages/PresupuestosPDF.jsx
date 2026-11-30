@@ -3,6 +3,7 @@ import { addDoc, collection, doc, onSnapshot, runTransaction, serverTimestamp, u
 import { db } from '../firebase';
 import { buscarCotizaciones } from '../utils/busquedaCotizaciones';
 import { solicitarChequeoPush } from '../utils/pushClient';
+import { sinConexion } from '../utils/offlineGuard';
 import { coincideCliente, normalizarBusqueda, ultimoPrecioCliente } from '../utils/clientesPresupuesto';
 import { agruparPresupuestosPorCliente, separarPresupuestosPorEstado, estadoGestionPresupuesto, proximoNumeroDisponible, presupuestoCopia } from '../utils/historialPresupuestos';
 import { LOGO_PRESUPUESTO } from '../assets/logoPresupuesto';
@@ -13,6 +14,11 @@ import {
 import {generarPdfPresupuesto,descargarPdf} from '../utils/generarPdfPresupuesto';
 
 const SERIE_KEY='sii_presupuesto_pdf_correlativo_v1';
+const BORRADOR_KEY='sii_cotizacion_borrador_local_v1';
+const existeBorradorLocal=()=>{
+  try{return Boolean(JSON.parse(localStorage.getItem(BORRADOR_KEY)||'null')?.quote);}
+  catch{return false;}
+};
 const getSequence=()=>{
   try{
     const n=Number(localStorage.getItem(SERIE_KEY));
@@ -42,6 +48,7 @@ export default function PresupuestosPDF() {
   const [clientes,setClientes]=useState([]);
   const [historial,setHistorial]=useState([]);
   const [clienteId,setClienteId]=useState('');
+  const [borradorLocal,setBorradorLocal]=useState(existeBorradorLocal);
   const [sugerencias,setSugerencias]=useState(false);
   const [showClientes,setShowClientes]=useState(false);
   const [guardandoCliente,setGuardandoCliente]=useState(false);
@@ -141,6 +148,7 @@ export default function PresupuestosPDF() {
     setNotice('Datos de '+cliente.razonSocial+' autocompletados.');
   };
   const guardarCliente=async()=>{
+    if(sinConexion()){setError('Sin Internet: el cliente no se registró. Conectate para guardarlo en Firebase.');return;}
     const cliente={...quote.cliente,razonSocial:quote.cliente.razonSocial.trim()};
     if(!cliente.razonSocial){setError('Ingresá un nombre o razón social antes de guardar.');return;}
     setGuardandoCliente(true);setError('');
@@ -161,6 +169,7 @@ export default function PresupuestosPDF() {
     finally{setGuardandoCliente(false);}
   };
   const guardarHistorial=async (presupuesto,total)=>{
+    if(sinConexion())throw Error('Sin Internet: no se asignó ni registró un número de cotización oficial.');
     const referencia=doc(db,'historial_presupuestos_sii',presupuesto.numero);
     const original={
       nota:String(presupuesto.nota||'').slice(0,100),
@@ -195,6 +204,7 @@ export default function PresupuestosPDF() {
   };
   const borrarGuardado=async p=>{
     if(envioEnCurso.current)return;
+    if(sinConexion()){setError('Para eliminar una cotización necesitás Internet.');return;}
     if(!window.confirm('¿Eliminar la cotización '+p.numero+' de '+(p.cliente?.razonSocial||'este cliente')+'? Esta acción no se puede deshacer.'))return;
     envioEnCurso.current=true;setBusy('delete');setError('');
     try{
@@ -215,6 +225,7 @@ export default function PresupuestosPDF() {
   };
   const guardarGestion=async()=>{
     if(!gestionModal||envioEnCurso.current)return;
+    if(sinConexion()){setGestionError('Necesitás Internet para actualizar el estado o la OC.');return;}
     envioEnCurso.current=true;setBusy('gestion');setGestionError('');
     try{
       const data={
@@ -240,6 +251,7 @@ export default function PresupuestosPDF() {
   };
   const volverPendiente=async p=>{
     if(envioEnCurso.current)return;
+    if(sinConexion()){setGestionError('Necesitás Internet para cambiar el estado.');return;}
     envioEnCurso.current=true;setBusy('gestion');setGestionError('');setGestionMensaje('');
     try{
       // Se conserva la nota de gestión para no perder el número de OC.
@@ -316,6 +328,40 @@ export default function PresupuestosPDF() {
       try {localStorage.setItem(SERIE_KEY,String(next));}catch{/* Storage opcional */}
     }
   };
+  // El borrador local NO reserva numeración ni se publica automáticamente.
+  const guardarBorradorLocal=()=>{
+    try{
+      localStorage.setItem(BORRADOR_KEY,JSON.stringify({
+        quote,clienteId,editandoNumero,fechaGuardado:new Date().toISOString()
+      }));
+      setBorradorLocal(true);
+      setNotice('Borrador guardado solo en este equipo. Recuperalo al volver la conexión y emití para registrarlo.');
+      setError('');
+    }catch(err){setError('No se pudo guardar el borrador local: '+(err?.message||String(err)));}
+  };
+  const recuperarBorradorLocal=()=>{
+    try{
+      const guardado=JSON.parse(localStorage.getItem(BORRADOR_KEY)||'null');
+      if(!guardado?.quote||!Array.isArray(guardado.quote.items))throw Error('No hay un borrador válido.');
+      if(borradorSinGuardar&&!window.confirm('¿Reemplazar el formulario actual por el borrador de este equipo?'))return;
+      setQuote({...initial(),...guardado.quote});
+      setClienteId(guardado.clienteId||'');
+      setEditandoNumero(guardado.editandoNumero||'');
+      setNumeroAutomatico(!guardado.editandoNumero);
+      setGuardadoVersion('');
+      setPreciosParaRevisar([]);
+      setNotice('Borrador local recuperado. Conectate, revisá el número y emití para registrarlo en Firebase.');
+      setError('');
+    }catch(err){setError(err?.message||'No se pudo recuperar el borrador.');}
+  };
+  const limpiarBorradorCoincidente=(presupuesto)=>{
+    try{
+      const dato=JSON.parse(localStorage.getItem(BORRADOR_KEY)||'null');
+      if(dato?.quote && JSON.stringify(dato.quote)===JSON.stringify(presupuesto)){
+        localStorage.removeItem(BORRADOR_KEY);setBorradorLocal(false);
+      }
+    }catch{/* el registro en Firebase ya fue confirmado */}
+  };
   const newQuote=()=>{
     if(envioEnCurso.current)return;
     const n=proximoNumeroDisponible(historial,Number(quote.numero?.split('-')[1]) + 1 || COTIZACION_INICIO,getSequence());
@@ -355,6 +401,9 @@ export default function PresupuestosPDF() {
         fecha:presupuesto.fecha,cuenta:presupuesto.cuenta,cliente:presupuesto.cliente,
         items:presupuesto.items,nota:presupuesto.nota||''
       });
+      if(sinConexion()&&!(guardadoVersion===fingerprint||mismoContenido)){
+        throw Error('Sin Internet: la cotización aún no puede registrarse. Usá «Guardar borrador local» y emitila cuando vuelva la conexión.');
+      }
       if(guardadoVersion===fingerprint||mismoContenido) {
         const pdf=await generarPdfPresupuesto(presupuesto);
         if(action==='download'){descargarPdf(pdf.blob,pdf.filename);setNotice('PDF descargado nuevamente, sin duplicar la cotización.');}
@@ -390,6 +439,7 @@ export default function PresupuestosPDF() {
       }
       setQuote(q=>({...q,numero:presupuesto.numero}));
       setGuardadoVersion(JSON.stringify(presupuesto));
+      limpiarBorradorCoincidente(presupuesto);
       setEditandoNumero(presupuesto.numero);
       setNumeroAutomatico(false);
       const secuencia=Number(presupuesto.numero.split('-')[1])+1;
@@ -432,6 +482,17 @@ export default function PresupuestosPDF() {
         </button>
         <button type="button" onClick={newQuote} className="sii-pro-button-primary flex-1 sm:flex-none">+ Nueva cotización</button>
       </div>
+    </div>
+    <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-3 flex flex-wrap gap-2 items-center">
+      <button type="button" onClick={guardarBorradorLocal}
+        className="rounded-lg bg-white border border-blue-300 px-3 py-2 text-xs font-bold text-blue-900 hover:bg-blue-50">
+        Guardar borrador local
+      </button>
+      {borradorLocal&&<button type="button" onClick={recuperarBorradorLocal}
+        className="rounded-lg bg-blue-900 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800">
+        Recuperar borrador guardado
+      </button>}
+      <span className="text-xs text-slate-600">Solo en este dispositivo. No reserva número ni se sincroniza hasta que emitas la cotización con Internet.</span>
     </div>
     {mostrarGuardados && <section className="bg-white border border-slate-200 rounded-3xl shadow-sm p-4 sm:p-6 space-y-4" aria-label="Tablero de cotizaciones guardadas">
       <div>
