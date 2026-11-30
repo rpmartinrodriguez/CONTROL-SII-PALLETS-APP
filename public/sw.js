@@ -30,13 +30,17 @@ self.addEventListener('fetch',event=>{
     event.respondWith((async()=>{
       try{
         const response=await fetch(request);
-        if(response.ok){
+        // Una navegación al iframe /pagos.html NO debe reemplazar el HTML
+        // principal de la PWA: son documentos distintos.
+        if(response.ok&&(url.pathname==='/'||url.pathname==='/index.html')){
           const cache=await caches.open(CACHE_NAME);
           await cache.put('/index.html',response.clone());
         }
         return response;
       }catch{
-        return (await caches.match('/index.html'))||
+        const destino=(url.pathname==='/'||url.pathname==='/index.html')
+          ?'/index.html':(PRECACHE.includes(url.pathname)?url.pathname:'/index.html');
+        return (await caches.match(destino))||
           new Response('Abrí la app con conexión al menos una vez para preparar el modo sin internet.',
             {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
       }
