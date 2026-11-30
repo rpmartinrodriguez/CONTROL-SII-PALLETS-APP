@@ -1,6 +1,7 @@
 import React, {useEffect,useMemo,useState,useRef} from 'react';
 import { addDoc, collection, doc, onSnapshot, runTransaction, serverTimestamp, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { buscarCotizaciones } from '../utils/busquedaCotizaciones';
 import { solicitarChequeoPush } from '../utils/pushClient';
 import { coincideCliente, normalizarBusqueda, ultimoPrecioCliente } from '../utils/clientesPresupuesto';
 import { agruparPresupuestosPorCliente, separarPresupuestosPorEstado, estadoGestionPresupuesto, proximoNumeroDisponible, presupuestoCopia } from '../utils/historialPresupuestos';
@@ -45,6 +46,8 @@ export default function PresupuestosPDF() {
   const [showClientes,setShowClientes]=useState(false);
   const [guardandoCliente,setGuardandoCliente]=useState(false);
   const [historialError,setHistorialError]=useState('');
+  const [historialDesdeCache,setHistorialDesdeCache]=useState(false);
+  const [busquedaGuardados,setBusquedaGuardados]=useState('');
   const [mostrarGuardados,setMostrarGuardados]=useState(false);
   const [clienteGuardadoAbierto,setClienteGuardadoAbierto]=useState('');
   const [vistaGuardados,setVistaGuardados]=useState('pendientes');
@@ -67,8 +70,9 @@ export default function PresupuestosPDF() {
     const unsubClientes=onSnapshot(collection(db,'clientes_presupuestos_sii'),snap=>{
       setClientes(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.razonSocial||'').localeCompare(String(b.razonSocial||''))));
     },err=>setHistorialError('No se pudieron cargar clientes: '+err.message));
-    const unsubHistorial=onSnapshot(collection(db,'historial_presupuestos_sii'),snap=>{
+    const unsubHistorial=onSnapshot(collection(db,'historial_presupuestos_sii'),{includeMetadataChanges:true},snap=>{
       setHistorial(snap.docs.map(d=>({id:d.id,...d.data()})));
+      setHistorialDesdeCache(snap.metadata.fromCache);
       setHistorialCargado(true);
     },err=>setHistorialError('No se pudo cargar el historial: '+err.message));
     return ()=>{unsubClientes();unsubHistorial();};
@@ -88,13 +92,15 @@ export default function PresupuestosPDF() {
       normalizarBusqueda(p.cliente?.razonSocial)===nombre)
       .sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||''))||String(b.numero||'').localeCompare(String(a.numero||'')));
   },[historial,clienteId,quote.cliente.razonSocial,quote.cliente.cuit]);
+  const resultadosGuardados=useMemo(
+    ()=>buscarCotizaciones(historial,busquedaGuardados),[historial,busquedaGuardados]);
   const tablero=useMemo(()=>{
-    const {pendientes,realizados}=separarPresupuestosPorEstado(historial);
+    const {pendientes,realizados}=separarPresupuestosPorEstado(resultadosGuardados);
     return {
       pendientes:{total:pendientes.length,grupos:agruparPresupuestosPorCliente(pendientes)},
       realizados:{total:realizados.length,grupos:agruparPresupuestosPorCliente(realizados)}
     };
-  },[historial]);
+  },[resultadosGuardados]);
   const sugerirNumero=()=>numeroCotizacion(proximoNumeroDisponible(historial,
     Number(quote.numero?.split('-')[1])+1||COTIZACION_INICIO,getSequence()));
   const copiarGuardado=original=>{
@@ -430,8 +436,30 @@ export default function PresupuestosPDF() {
     {mostrarGuardados && <section className="bg-white border border-slate-200 rounded-3xl shadow-sm p-4 sm:p-6 space-y-4" aria-label="Tablero de cotizaciones guardadas">
       <div>
         <h3 className="text-lg font-black text-slate-900">Seguimiento de cotizaciones</h3>
-        <p className="text-xs text-slate-500 mt-1">Organizá las cotizaciones por estado y cliente. Las cotizaciones anteriores aparecen como Pendientes hasta que las marques como Realizadas.</p>
+        <p className="text-xs text-slate-500 mt-1">Todas las cotizaciones guardadas se muestran agrupadas por cliente. Las anteriores a la clasificación aparecen como Pendientes hasta que las marques como Realizadas.</p>
       </div>
+      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-2 items-center">
+        <label className="block">
+          <span className="sr-only">Buscar cotización por número, cliente, CUIT o nota OC</span>
+          <input type="search" value={busquedaGuardados}
+            onChange={e=>setBusquedaGuardados(e.target.value)}
+            placeholder="Buscar N.º 0005-00000522, cliente, CUIT u OC…"
+            className={input} aria-label="Buscar en todas las cotizaciones"/>
+        </label>
+        {busquedaGuardados&&<button type="button" onClick={()=>setBusquedaGuardados('')}
+          className="sii-pro-button-secondary">Limpiar búsqueda</button>}
+      </div>
+      <p role="status" className="text-xs text-slate-600">
+        {historialCargado?(
+          <>{resultadosGuardados.length} de {historial.length} cotizaciones en el historial.
+          {' '}Pendientes: {tablero.pendientes.total} · Realizadas: {tablero.realizados.total}.
+          {historialDesdeCache?' Estás viendo datos locales: todavía no se confirmó la actualización desde Firebase.':' Datos sincronizados con Firebase.'}</>
+        ):'Cargando historial desde Firebase…'}
+      </p>
+      {busquedaGuardados.trim()&&resultadosGuardados.length===0&&<div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+        No se encontró una cotización con esa búsqueda dentro del historial cargado.
+        Un salto de numeración no significa que esté pendiente: el número pudo reservarse sin guardar la cotización o el registro pudo haberse eliminado.
+      </div>}
       {gestionMensaje&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 p-3 text-sm">{gestionMensaje}</p>}
       {gestionError&&!gestionModal&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 text-rose-700 p-3 text-sm">{gestionError}</p>}
       <div className="grid grid-cols-2 gap-2 lg:hidden" role="tablist" aria-label="Estado de cotizaciones">
@@ -446,7 +474,7 @@ export default function PresupuestosPDF() {
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {[{id:'pendientes',titulo:'Pendientes',color:'amber'},{id:'realizados',titulo:'Realizados',color:'emerald'}].map(columna=>
-          <div key={columna.id} className={(vistaGuardados!==columna.id?'hidden lg:block ':'')+
+          <div key={columna.id} className={(!busquedaGuardados.trim()&&vistaGuardados!==columna.id?'hidden lg:block ':'')+
             'min-w-0 rounded-2xl border p-3 sm:p-4 '+(columna.id==='pendientes'?'border-amber-200 bg-amber-50/50':'border-emerald-200 bg-emerald-50/50')}
             role="tabpanel" aria-label={columna.titulo}>
             <div className="flex items-center justify-between gap-3 pb-3">
@@ -461,7 +489,7 @@ export default function PresupuestosPDF() {
               : <div className="space-y-2">
                 {tablero[columna.id].grupos.map(grupo=>{
                   const clave=columna.id+':'+grupo.clave;
-                  const abierto=clienteGuardadoAbierto===clave;
+                  const abierto=Boolean(busquedaGuardados.trim())||clienteGuardadoAbierto===clave;
                   return <div key={clave} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                     <button type="button" aria-expanded={abierto}
                       onClick={()=>setClienteGuardadoAbierto(v=>v===clave?'':clave)}
