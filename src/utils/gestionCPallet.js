@@ -110,3 +110,27 @@ export function revisarBorradorFactura(borrador){
     totalEstimadoCentavos:netoCentavos+Math.round(netoCentavos*.21),
     advertencia:'Estimación preliminar al 21%. La alícuota y los campos exigidos por ARCA deberán validarse antes de emitir; no se asigna CAE ni número fiscal.'};
 }
+
+// Solo copia datos comerciales a un borrador. La cuenta comercial de la
+// cotización (con/sin IVA) NO determina el tipo de factura autorizado por ARCA.
+const decimal = value=>{
+  const text=String(value??'').trim().replace(/\s|\$/g,'');
+  const parsed=Number(text.includes(',')?text.replace(/\./g,'').replace(',','.'):text);
+  return Number.isFinite(parsed)&&parsed>=0?parsed:0;
+};
+export function crearBorradorDesdeCotizacion(cotizacion,base={}){
+  if(!cotizacion?.numero||!Array.isArray(cotizacion.items)||!cotizacion.items.length)
+    throw Error('La cotización no tiene ítems válidos para preparar una factura.');
+  return {
+    ...base,
+    cliente:String(cotizacion.cliente?.razonSocial||''),
+    cuitReceptor:String(cotizacion.cliente?.cuit||'').replace(/\D/g,''),
+    condicionIVA:String(cotizacion.cliente?.condicionIVA||''),
+    referenciaCotizacion:String(cotizacion.numero),
+    notaOC:String(cotizacion.notaGestion||''),
+    items:cotizacion.items.map(i=>({
+      descripcion:String(i.descripcion||''),cantidad:String(i.cantidad||1),
+      precioNeto:String(decimal(i.precioUnitario))
+    }))
+  };
+}
