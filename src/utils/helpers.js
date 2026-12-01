@@ -83,43 +83,12 @@ export const handleReportAction = (title, bodyContent, action, filename) => {
         .desc-item span { color: #888; font-size: 9px; margin-left: 4px; }
     `;
 
-    if (action === 'print') {
-        abrirVisorImpresion({ titulo: title, contenido: bodyContent, css: reportCSS, nombreArchivo: filename });
-    } else if (action === 'download') {
-        if (typeof window.html2pdf === 'undefined') {
-            alert("La librería de PDF se está cargando. Por favor, espera un momento y vuelve a intentar.");
-            return;
-        }
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = `<style>${reportCSS}</style><div class="report-container">${bodyContent}</div>`;
-        
-        tempDiv.style.position = 'fixed'; 
-        tempDiv.style.left = '0px'; 
-        tempDiv.style.top = '0px'; 
-        tempDiv.style.width = '800px'; 
-        tempDiv.style.backgroundColor = 'white';
-        tempDiv.style.zIndex = '-9999';
-        tempDiv.style.opacity = '0';
-        tempDiv.style.pointerEvents = 'none';
-        
-        document.body.appendChild(tempDiv);
-        
-        const opt = { 
-            margin: 10, 
-            filename: filename + '.pdf', 
-            image: { type: 'jpeg', quality: 0.98 }, 
-            html2canvas: { scale: 2, useCORS: true, logging: false }, 
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } 
-        };
-        
-        setTimeout(() => {
-            window.html2pdf().set(opt).from(tempDiv).save().then(() => { 
-                document.body.removeChild(tempDiv); 
-            }).catch(err => { 
-                console.error(err); 
-                document.body.removeChild(tempDiv); 
-                alert("Error al generar PDF."); 
-            });
-        }, 300);
+    if (action === 'print' || action === 'download') {
+        // Todos los informes utilizan el mismo motor PDF, incluidos los
+        // estados de cuenta individuales y el resumen general de Cobros.
+        abrirVisorImpresion({
+            titulo:title, contenido:bodyContent, css:reportCSS, nombreArchivo:filename,
+            accionInicial:action==='download'?'save':undefined
+        });
     }
 };
