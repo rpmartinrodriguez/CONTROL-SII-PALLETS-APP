@@ -19,7 +19,7 @@ function versionPwa(){
       const precache=[
         '/index.html','/manifest.webmanifest','/app-icon.svg',
         '/app-icon-192.png','/app-icon-512.png','/app-icon-180.png',
-        '/auth-config.json',...assets
+        '/auth-config.json','/wheel-scroll.js',...assets
       ];
       await Promise.all([
         writeFile(join(dist,'version.json'),JSON.stringify({version,generatedAt:new Date().toISOString()})),
