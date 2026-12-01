@@ -38,7 +38,7 @@ const fechaCobro=iso=>{
 const medioCobro=id=>({transfer:'Transferencia',cash:'Efectivo',cheque:'Cheque',echeq:'E-Cheq'}[id]||id||'Sin medio');
 const arcaLink='https://www.arca.gob.ar/ws/documentacion/ws-factura-electronica.asp';
 
-export default function GestionCPallet({collectItems=[],pagosAvanzados,online=true,pestanaDestino='panel',onGoQuotes,onGoIVA,onGoCobros,onGoPagos,onOpenAccount,origenCotizacion,onConsumirCotizacion}){
+export default function GestionCPallet({collectItems=[],pagosAvanzados,online=true,pestanaDestino,onGoQuotes,onGoIVA,onGoCobros,onGoPagos,onOpenAccount,origenCotizacion,onConsumirCotizacion}){
   const [tab,setTab]=useState('panel');
   const [pasoFactura,setPasoFactura]=useState(0);
   const [borrador,setBorrador]=useState(inicialGuardado);
@@ -48,8 +48,8 @@ export default function GestionCPallet({collectItems=[],pagosAvanzados,online=tr
   const [loadingArca,setLoadingArca]=useState(false);
   const [cotejo,setCotejo]=useState(false);
   useEffect(()=>{
-    if(pestanaDestino==='facturacion')setTab('facturacion');
-  },[pestanaDestino]);
+    if(pestanaDestino?.tab==='facturacion'||pestanaDestino?.tab==='panel')setTab(pestanaDestino.tab);
+  },[pestanaDestino?.tab,pestanaDestino?.clave]);
   useEffect(()=>{
     if(!origenCotizacion)return;
     try{
