@@ -63,11 +63,6 @@ export default function GestionCPallet({collectItems=[],pagosAvanzados,online=tr
   },[origenCotizacion,onConsumirCotizacion]);
   const cartera=useMemo(()=>cuentasCorrientesGestion(collectItems),[collectItems]);
   const revision=useMemo(()=>revisarBorradorFactura(borrador),[borrador]);
-  const clientes=useMemo(()=>{
-    const query=buscar.trim().toLowerCase();
-    return !query?cartera.clientes:cartera.clientes.filter(c=>c.cliente.toLowerCase().includes(query)||
-      c.comprobantes.some(p=>p.numero.toLowerCase().includes(query)));
-  },[cartera,buscar]);
   const comprobarArca=async()=>{
     if(!online){setArcaError('Necesitás Internet para revisar la configuración del servidor.');return;}
     if(!auth.currentUser){setArcaError('Iniciá sesión con la cuenta administrativa.');return;}
