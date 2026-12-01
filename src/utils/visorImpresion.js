@@ -80,8 +80,9 @@ export function abrirVisorImpresion({titulo,contenido,css,nombreArchivo,accionIn
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   async function shareOrSave(blob,printIntent){
-    const file=new File([blob],filename,{type:'application/pdf'});
-    if(navigator.share && (!navigator.canShare||navigator.canShare({files:[file]}))){
+    const file=typeof File==='function'
+      ?new File([blob],filename,{type:'application/pdf'}):null;
+    if(file&&navigator.share && (!navigator.canShare||navigator.canShare({files:[file]}))){
       try{
         await navigator.share({title:titulo||'Informe SII PALLETS',files:[file]});
         notify(printIntent?'Desde la hoja del dispositivo podés elegir Imprimir.':'Se abrió el menú de compartir.');
@@ -95,15 +96,39 @@ export function abrirVisorImpresion({titulo,contenido,css,nombreArchivo,accionIn
     downloadBlob(blob);
     notify(printIntent?'PDF guardado: abrilo en Archivos para imprimirlo.':'PDF descargado: podés adjuntarlo a WhatsApp o correo.');
   }
+  // Preparar el PDF al abrir el visor: cuando el usuario pulsa Compartir,
+  // navigator.share recibe el archivo ya listo durante el gesto del usuario.
+  // En iPhone, esperar a html2canvas/importaciones tras el toque podía perder
+  // la autorización del sistema para abrir la hoja de compartir.
+  let preparedPdf=null;
+  let preparation=null;
+  const prepare=()=>{
+    if(!preparation){
+      preparation=pdfBlob().then(blob=>{
+        preparedPdf=blob;
+        if(!closed){
+          notify('PDF listo para imprimir, guardar o compartir.');
+          exportButtons.forEach(button=>{button.disabled=false;});
+        }
+        return blob;
+      }).catch(err=>{
+        if(!closed)notify('No se pudo generar el PDF: '+(err?.message||String(err))+
+          '. La impresión en pantalla sigue disponible.');
+        throw err;
+      });
+    }
+    return preparation;
+  };
+  const exportButtons=[];
   let busy=false;
   async function operate(action){
     if(busy||closed)return;
     busy=true;
     const buttons=[...actions.querySelectorAll('button')].filter(x=>!x.hasAttribute('data-close'));
     buttons.forEach(b=>{b.disabled=true;});
-    notify('Preparando el documento…');
+    notify(preparedPdf?'Preparando acción…':'Preparando el documento…');
     try{
-      const blob=await pdfBlob();
+      const blob=preparedPdf||await prepare();
       if(closed)return;
       if(action==='save'){downloadBlob(blob);notify('PDF guardado. Podés volver a Cobros.');}
       else await shareOrSave(blob,action==='print');
@@ -113,22 +138,28 @@ export function abrirVisorImpresion({titulo,contenido,css,nombreArchivo,accionIn
   }
   const back=makeButton('← Volver a la app',close,'sii-print-back');
   back.setAttribute('data-close','true');
-  makeButton('Imprimir',()=>{
+  const printButton=makeButton('Imprimir',()=>{
     if(mobile){void operate('print');return;}
     try{iframe.contentWindow?.focus();iframe.contentWindow?.print();}
     catch{notify('No se pudo abrir Imprimir. Usá Guardar PDF.');}
   },'sii-print-primary');
-  makeButton('Compartir',()=>{void operate('share');});
-  makeButton('Guardar PDF',()=>{void operate('save');});
+  const shareButton=makeButton('Compartir',()=>{void operate('share');});
+  const saveButton=makeButton('Guardar PDF',()=>{void operate('save');});
+  exportButtons.push(shareButton,saveButton);
+  if(mobile)exportButtons.push(printButton);
+  exportButtons.forEach(button=>{button.disabled=true;});
   header.appendChild(actions);
   overlay.append(header,status,iframe,mobilePreview);
   document.body.style.overflow='hidden';
   document.body.appendChild(overlay);
   window.addEventListener('keydown',escape);
   back.focus();
+  notify('Preparando PDF con el contenido del informe…');
+  void prepare().catch(()=>{});
   if(accionInicial==='save'){
     // Mantiene la descarga directa desde los botones de cada cliente, usando
-    // exactamente el mismo generador que Compartir y Guardar PDF del visor.
+    // el mismo motor y mostrando la vista previa si el dispositivo bloquea
+    // la descarga automática.
     void operate('save');
   }
 }
