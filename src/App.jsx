@@ -1279,7 +1279,10 @@ export default function App() {
     // EL TRUCO 100% PANTALLA COMPLETA: w-full min-h-screen sin límites
     return (
         <div className={'sii-pro-app cpallet-v3 w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
-            <ProWorkspace mode={mode} onNavigate={changeMode} onOpenNotification={abrirDesdeNotificacion}
+            <ProWorkspace mode={mode} onNavigate={id=>{
+                  if(id==='gestion')setPestanaGestionDestino('panel');
+                  changeMode(id);
+              }} onOpenNotification={abrirDesdeNotificacion}
               onQuickAction={crearOperacionRapida} onSelectGlobal={navegarResultadoGlobal}
               user={LOGIN_REQUIRED?user:null} onLogout={cerrarSesionSii} online={online}
               collectItems={collectItems} payItems={payItems} pagosAvanzados={pagosAvanzados}
@@ -1320,13 +1323,14 @@ export default function App() {
                 {mode === 'quotesPDF' && <PresupuestosPDF onPrepararFactura={prepararFacturaDesdeCotizacion}
                     externalSearch={cotizacionBusquedaExterna}/>}
                 {mode === 'gestion' && <GestionCPallet
-                    collectItems={collectItems} online={online}
+                    collectItems={collectItems} pagosAvanzados={pagosAvanzados} online={online}
                     pestanaDestino={pestanaGestionDestino}
                     origenCotizacion={cotizacionOrigenFactura}
                     onConsumirCotizacion={()=>setCotizacionOrigenFactura(null)}
                     onGoQuotes={()=>changeMode('quotesPDF')}
                     onGoIVA={()=>changeMode('billing')}
                     onGoCobros={()=>changeMode('collect')}
+                    onGoPagos={()=>changeMode('pay')}
                     onOpenAccount={abrirCuentaDesdeGestion}
                 />}
                 {mode === 'migration' && <TransferenciaFirestore rol="destino" exportarOrigenes={conectarBasesOriginales} />}
