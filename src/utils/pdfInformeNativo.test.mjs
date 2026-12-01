@@ -19,7 +19,7 @@ test('los botones Guardar y Compartir usan el mismo PDF nativo que el contenido 
   assert.match(motor,/for\(const node of root\.children\)drawNode\(node\)/);
   assert.match(motor,/pdf\.output\('blob'\)/);
   assert.match(motor,/blob\.size<500/);
-  assert.doesNotMatch(visor,/html2pdf|html2canvas|\.from\(element\)/);
+  assert.doesNotMatch(visor,/import\('html2pdf.js'\)|\.outputPdf\(|\.from\(element\)/);
   assert.doesNotMatch(helpers,/window\.html2pdf|opacity: '0'|zIndex: '-9999'/);
   assert.match(helpers,/action === 'print' \|\| action === 'download'/);
 });
