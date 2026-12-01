@@ -39,7 +39,7 @@ const usuarioAutorizado = user=>Boolean(user && !user.isAnonymous &&
   EMAILS_AUTORIZADOS.includes(String(user.email||'').toLowerCase()));
 
 export default function App() {
-    const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('migracion') === '1' ? 'migration' : 'collect'));
+    const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('migracion') === '1' ? 'migration' : 'gestion'));
     const [sidebarMinimizado,setSidebarMinimizado]=useState(()=>{
         try{return window.localStorage.getItem('sii-sidebar-minimizado-v1')==='true';}
         catch{return false;}
@@ -95,6 +95,8 @@ export default function App() {
     const [expandedGroups, setExpandedGroups] = useState({});
     const [searchTerm, setSearchTerm] = useState("");
     const [cotizacionOrigenFactura,setCotizacionOrigenFactura]=useState(null);
+    const [cotizacionBusquedaExterna,setCotizacionBusquedaExterna]=useState(null);
+    const [pestanaGestionDestino,setPestanaGestionDestino]=useState('panel');
     const [showNotifPanel, setShowNotifPanel] = useState(false);
     const [focoPago, setFocoPago] = useState('');
     const [notifPermission, setNotifPermission] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'default');
@@ -1149,6 +1151,35 @@ export default function App() {
         setCotizacionOrigenFactura(quote);
         changeMode('gestion');
     };
+    const navegarResultadoGlobal=(resultado)=>{
+        if(!resultado)return;
+        if(resultado.tipo==='cotizacion'||resultado.tipo==='cliente'){
+            setCotizacionBusquedaExterna({texto:resultado.ref||resultado.titulo,clave:Date.now()});
+            changeMode('quotesPDF');
+        }else if(resultado.tipo==='cobro'){
+            changeMode('collect');
+            setActiveFilter('all');
+            setSelectedDateFilter(null);
+            setSearchTerm(resultado.ref||resultado.titulo);
+        }else if(resultado.tipo==='pago'){
+            changeMode('pay');
+            setFocoPago(resultado.ref||resultado.titulo);
+        }
+    };
+    const crearOperacionRapida=(tipo)=>{
+        if(tipo==='quote'){changeMode('quotesPDF');return;}
+        if(tipo==='invoice'){
+            setPestanaGestionDestino('facturacion');
+            changeMode('gestion');
+            return;
+        }
+        if(tipo==='collect'){changeMode('collect');return;}
+        if(tipo==='pay'){changeMode('pay');return;}
+        if(tipo==='cash'){
+            changeMode('cashbox');
+            setShowAddForm(true);
+        }
+    };
     const changeMode = (newMode) => {
         setMode(newMode);
         setPayTab('pendientes');
@@ -1247,8 +1278,9 @@ export default function App() {
 
     // EL TRUCO 100% PANTALLA COMPLETA: w-full min-h-screen sin límites
     return (
-        <div className={'sii-pro-app w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
+        <div className={'sii-pro-app cpallet-v3 w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
             <ProWorkspace mode={mode} onNavigate={changeMode} onOpenNotification={abrirDesdeNotificacion}
+              onQuickAction={crearOperacionRapida} onSelectGlobal={navegarResultadoGlobal}
               user={LOGIN_REQUIRED?user:null} onLogout={cerrarSesionSii} online={online}
               collectItems={collectItems} payItems={payItems} pagosAvanzados={pagosAvanzados}
               searchTerm={searchTerm} setSearchTerm={setSearchTerm}
@@ -1285,9 +1317,11 @@ export default function App() {
                     </section>
                 )}
 
-                {mode === 'quotesPDF' && <PresupuestosPDF onPrepararFactura={prepararFacturaDesdeCotizacion}/>}
+                {mode === 'quotesPDF' && <PresupuestosPDF onPrepararFactura={prepararFacturaDesdeCotizacion}
+                    externalSearch={cotizacionBusquedaExterna}/>}
                 {mode === 'gestion' && <GestionCPallet
                     collectItems={collectItems} online={online}
+                    pestanaDestino={pestanaGestionDestino}
                     origenCotizacion={cotizacionOrigenFactura}
                     onConsumirCotizacion={()=>setCotizacionOrigenFactura(null)}
                     onGoQuotes={()=>changeMode('quotesPDF')}
