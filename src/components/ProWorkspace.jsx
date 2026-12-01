@@ -8,11 +8,12 @@ import {
 import PushControl from './PushControl';
 
 const modules = [
+  {id:'gestion',title:'CPallet · Gestión',hint:'Panel empresarial, emisión fiscal y cartera de clientes',Icon:IconBuilding},
   {id:'pay',title:'Pagos',hint:'Compromisos y vencimientos',Icon:IconWallet},
-  {id:'collect',title:'Cobros',hint:'Facturas por cobrar',Icon:IconBriefcase},
+  {id:'collect',title:'Cobranzas',hint:'Operaciones y cancelaciones de cuentas corrientes',Icon:IconBriefcase},
   {id:'balance',title:'Balance',hint:'Tu posición financiera',Icon:IconPieChart},
   {id:'cashbox',title:'Caja',hint:'Ingresos y egresos',Icon:IconBox},
-  {id:'billing',title:'Facturación',hint:'Comprobantes e IVA',Icon:IconBuilding},
+  {id:'billing',title:'Análisis IVA',hint:'Cálculos impositivos actuales sin emisión ARCA',Icon:IconPieChart},
   {id:'quotesPDF',title:'Cotizaciones',hint:'Clientes y cotizaciones',Icon:IconFileText},
   {id:'wallet',title:'Cartera',hint:'Cheques y seguimiento',Icon:IconBank},
   {id:'pallets',title:'Pallets',hint:'Costos y producción',Icon:IconLayers},
