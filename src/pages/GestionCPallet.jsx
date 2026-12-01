@@ -26,6 +26,14 @@ const fechaAR=iso=>{
   const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m?m[3]+'/'+m[2]+'/'+m[1]:'—';
 };
+const fechaCobro=iso=>{
+  if(/^\d{4}-\d{2}-\d{2}$/.test(String(iso||'')))return fechaAR(iso);
+  const d=new Date(iso);
+  return Number.isNaN(d.getTime())?'Sin fecha':new Intl.DateTimeFormat('es-AR',{
+    timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric'
+  }).format(d);
+};
+const medioCobro=id=>({transfer:'Transferencia',cash:'Efectivo',cheque:'Cheque',echeq:'E-Cheq'}[id]||id||'Sin medio');
 const arcaLink='https://www.arca.gob.ar/ws/documentacion/ws-factura-electronica.asp';
 
 export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,onGoIVA,onGoCobros,onOpenAccount,origenCotizacion,onConsumirCotizacion}){
@@ -200,6 +208,9 @@ export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,o
                 <span className="rounded-lg bg-slate-100 text-slate-700 p-2">Registrado: {pesosGestion(c.facturadoCentavos/100)}</span>
                 <span className="rounded-lg bg-emerald-50 text-emerald-800 p-2">Cobrado: {pesosGestion(c.cobradoCentavos/100)}</span>
                 <span className="rounded-lg bg-rose-50 text-rose-800 p-2">Vencido: {pesosGestion(c.vencidoCentavos/100)}</span>
+                <span className="rounded-lg bg-amber-50 text-amber-800 p-2">1–7 días: {pesosGestion(c.antiguedadCentavos.de1a7/100)}</span>
+                <span className="rounded-lg bg-amber-50 text-amber-800 p-2">8–30 días: {pesosGestion(c.antiguedadCentavos.de8a30/100)}</span>
+                <span className="rounded-lg bg-rose-50 text-rose-800 p-2">Más de 30 días: {pesosGestion(c.antiguedadCentavos.mas30/100)}</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-xs border-collapse">
@@ -216,7 +227,15 @@ export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,o
                         'Vencido '+p.diasAtraso+' d':p.diasAtraso===0?'Vence hoy':'En término'}
                     </td>
                     <td className="p-2 text-right">{pesosGestion(p.facturadoCentavos/100)}</td>
-                    <td className="p-2 text-right">{pesosGestion(p.cobradoCentavos/100)}</td>
+                    <td className="p-2 text-right">
+                      {pesosGestion(p.cobradoCentavos/100)}
+                      {p.cobradoCentavos>0&&<div className="mt-1 text-[10px] font-normal text-slate-500 space-y-1">
+                        {p.cobros.length?p.cobros.map((c,i)=><div key={i} className="border-t border-dashed border-slate-200 pt-1">
+                          {fechaCobro(c.date)} · {medioCobro(c.method)} · {pesosGestion(c.amount)}
+                          {c.proof?' · '+c.proof:''}
+                        </div>):<span>Sin desglose histórico</span>}
+                      </div>}
+                    </td>
                     <td className="p-2 text-right font-black">{pesosGestion(p.saldoCentavos/100)}</td>
                   </tr>)}</tbody>
                 </table>
