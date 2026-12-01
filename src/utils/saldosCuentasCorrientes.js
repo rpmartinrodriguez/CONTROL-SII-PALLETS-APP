@@ -1,4 +1,5 @@
 import {escapeHtml} from './resumenCuentasCobros.js';
+import {nombreMedioCobro} from './gestionarCobros.js';
 
 // Un único informe con cuentas independientes por cliente.
 // Datos ya cargados en Cobros: no genera nuevas lecturas de Firebase.
@@ -34,6 +35,35 @@ export function diasDeAtraso(vencimiento,hoy=hoyArgentinaISO()){
   return vence===null||actual===null?null:Math.round((actual-vence)/86400000);
 }
 
+// Se muestra el historial de cobros reales de la factura, sin inventar
+// información ni incluir cobros que fueron anulados previamente.
+const detallesParciales=(item,abonadoCentavos)=>{
+  if(abonadoCentavos<=0)return [];
+  const historico=Array.isArray(item.paymentHistory)&&item.paymentHistory.length
+    ?item.paymentHistory
+    :item.paymentDetails&&typeof item.paymentDetails==='object'
+      ?[item.paymentDetails]:[];
+  return historico
+    .filter(p=>p&&typeof p==='object')
+    .map(p=>({
+      fecha:typeof p.date==='string'?p.date:'',
+      medio:nombreMedioCobro(p.method||''),
+      importeCentavos:cents(p.amount),
+      comprobante:String(p.proof||'').trim()
+    }));
+};
+const fechaPagoAR=value=>{
+  if(!value)return 'Sin fecha';
+  const iso=String(value);
+  const date=new Date(iso);
+  if(!Number.isNaN(date.getTime())){
+    return new Intl.DateTimeFormat('es-AR',{
+      timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric'
+    }).format(date);
+  }
+  return 'Sin fecha';
+};
+
 export function resumirSaldosCuentasCorrientes(items=[]){
   const clientes=new Map();
   for(const item of items){
@@ -56,7 +86,8 @@ export function resumirSaldosCuentasCorrientes(items=[]){
       id:String(item.id||''),
       numero:String(item.number||'S/N'),
       vencimiento:String(item.dueDate||''),
-      originalCentavos:original,abonadoCentavos:abonado,saldoCentavos:pendiente
+      originalCentavos:original,abonadoCentavos:abonado,saldoCentavos:pendiente,
+      detallesCobro:detallesParciales(item,abonado)
     });
   }
   const filas=[...clientes.values()].sort((a,b)=>b.saldoCentavos-a.saldoCentavos||
@@ -80,12 +111,21 @@ export function htmlSaldosCuentasCorrientes(resumen,fecha=new Date().toLocaleDat
       const estado=dias===null?'Sin fecha':
         dias>0?'VENCIDA · '+dias+' '+(dias===1?'día':'días'):
         dias===0?'Vence hoy':'Faltan '+(-dias)+' '+(dias===-1?'día':'días');
+      const detalle=f.abonadoCentavos>0
+        ?(f.detallesCobro.length
+          ?f.detallesCobro.map(p=>`<div class="sii-pago-linea">
+              ${escapeHtml(fechaPagoAR(p.fecha))} · ${escapeHtml(p.medio)}
+              ${p.importeCentavos>0?' · '+money(p.importeCentavos):''}
+              ${p.comprobante?' · Ref. '+escapeHtml(p.comprobante):''}
+            </div>`).join('')
+          :'<div class="sii-pago-linea">Sin detalle registrado</div>')
+        :'';
       return `<tr>
       <td>${escapeHtml(f.numero)}</td>
       <td class="date">${escapeHtml(fechaAR(f.vencimiento))}</td>
       <td class="${dias>0?'sii-vencida':''}"${dias>0?' style="color:#b91c1c;font-weight:900"':''}>${estado}</td>
       <td class="amount">${money(f.originalCentavos)}</td>
-      <td class="amount">${f.abonadoCentavos>0?money(f.abonadoCentavos):'—'}</td>
+      <td class="amount sii-cobro-parcial">${f.abonadoCentavos>0?money(f.abonadoCentavos):'—'}${detalle}</td>
       <td class="amount red">${money(f.saldoCentavos)}</td>
     </tr>`;
     }).join('');
@@ -126,6 +166,10 @@ export function htmlSaldosCuentasCorrientes(resumen,fecha=new Date().toLocaleDat
     .sii-cuenta-detalle th:nth-child(2){width:13%}
     .sii-cuenta-detalle th:nth-child(3){width:17%}
     .sii-cuenta-detalle .date{white-space:nowrap}
+    .sii-cuenta-detalle .sii-cobro-parcial{vertical-align:top}
+    .sii-cuenta-detalle .sii-pago-linea{margin-top:4px;font:normal 8px/1.4 Arial,sans-serif;
+      color:#475569;text-align:right;white-space:normal;overflow-wrap:anywhere;
+      padding:2px 0;border-top:1px dotted #cbd5e1}
     .sii-cuenta-detalle .sii-vencida{color:#b91c1c!important;font-weight:900!important;
       -webkit-print-color-adjust:exact;print-color-adjust:exact}
     .sii-cuenta-detalle .sii-subtotal td{background:#f1f5f9;border-top:2px solid #94a3b8;
