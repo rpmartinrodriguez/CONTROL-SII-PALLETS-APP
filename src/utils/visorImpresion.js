@@ -1,9 +1,10 @@
+import { generarPdfInformeNativo } from './pdfInformeNativo';
 /* Visor de informes seguro para escritorio y PWA móvil.
  * Safari iOS puede bloquear .print() dentro de un iframe: en móvil usamos
  * una vista previa DOM y exportamos un PDF para la hoja nativa de compartir.
  */
 const clean=s=>String(s||'Reporte_SII').replace(/[^a-zA-Z0-9_.-]+/g,'_').slice(0,90);
-export function abrirVisorImpresion({titulo,contenido,css,nombreArchivo}){
+export function abrirVisorImpresion({titulo,contenido,css,nombreArchivo,accionInicial}){
   if(typeof document==='undefined')return;
   document.getElementById('sii-visor-impresion')?.querySelector('[data-close]')?.click();
   const mobile=window.matchMedia?.('(max-width:767px)').matches || /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -68,22 +69,10 @@ export function abrirVisorImpresion({titulo,contenido,css,nombreArchivo}){
   status.style.cssText='font-size:12px;font-weight:700;color:#17447f;padding:0 12px;background:#fff;';
   const notify=text=>{status.textContent=text;};
   async function pdfBlob(){
-    const module=await import('html2pdf.js');
-    const html2pdf=module.default||module;
-    const element=document.createElement('div');
-    // html2canvas omite elementos situados fuera del área visible en iOS.
-    // Usamos una capa blanca bajo el visor, presente en el documento.
-    element.style.cssText='position:absolute;top:0;left:0;width:794px;background:white;z-index:9998;pointer-events:none;padding:12px;';
-    element.innerHTML='<style>'+(css||'')+'</style><div class="report-container">'+(contenido||'')+'</div>';
-    document.body.appendChild(element);
-    try{
-      return await html2pdf().set({
-        margin:10,filename,
-        image:{type:'jpeg',quality:.96},
-        html2canvas:{scale:mobile?1.15:1.7,windowWidth:mobile?1080:undefined,useCORS:true,logging:false},
-        jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
-      }).from(element).outputPdf('blob');
-    }finally{element.remove();}
+    // El PDF se arma con texto/tablas nativas, desde el mismo HTML del visor.
+    // A diferencia de la captura html2canvas, no depende de capas visibles,
+    // scroll, zoom ni ventanas superpuestas de la PWA.
+    return await generarPdfInformeNativo({titulo,contenido});
   }
   function downloadBlob(blob){
     const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -137,4 +126,9 @@ export function abrirVisorImpresion({titulo,contenido,css,nombreArchivo}){
   document.body.appendChild(overlay);
   window.addEventListener('keydown',escape);
   back.focus();
+  if(accionInicial==='save'){
+    // Mantiene la descarga directa desde los botones de cada cliente, usando
+    // exactamente el mismo generador que Compartir y Guardar PDF del visor.
+    void operate('save');
+  }
 }
