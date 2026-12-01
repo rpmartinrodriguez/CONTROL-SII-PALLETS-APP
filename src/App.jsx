@@ -96,7 +96,7 @@ export default function App() {
     const [searchTerm, setSearchTerm] = useState("");
     const [cotizacionOrigenFactura,setCotizacionOrigenFactura]=useState(null);
     const [cotizacionBusquedaExterna,setCotizacionBusquedaExterna]=useState(null);
-    const [pestanaGestionDestino,setPestanaGestionDestino]=useState('panel');
+    const [pestanaGestionDestino,setPestanaGestionDestino]=useState({tab:'panel',clave:0});
     const [showNotifPanel, setShowNotifPanel] = useState(false);
     const [focoPago, setFocoPago] = useState('');
     const [notifPermission, setNotifPermission] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'default');
@@ -1169,7 +1169,7 @@ export default function App() {
     const crearOperacionRapida=(tipo)=>{
         if(tipo==='quote'){changeMode('quotesPDF');return;}
         if(tipo==='invoice'){
-            setPestanaGestionDestino('facturacion');
+            setPestanaGestionDestino(p=>({tab:'facturacion',clave:p.clave+1}));
             changeMode('gestion');
             return;
         }
@@ -1280,7 +1280,7 @@ export default function App() {
     return (
         <div className={'sii-pro-app cpallet-v3 w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
             <ProWorkspace mode={mode} onNavigate={id=>{
-                  if(id==='gestion')setPestanaGestionDestino('panel');
+                  if(id==='gestion')setPestanaGestionDestino(p=>({tab:'panel',clave:p.clave+1}));
                   changeMode(id);
               }} onOpenNotification={abrirDesdeNotificacion}
               onQuickAction={crearOperacionRapida} onSelectGlobal={navegarResultadoGlobal}
