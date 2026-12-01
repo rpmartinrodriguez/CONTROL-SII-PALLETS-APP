@@ -1,5 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {auth} from '../firebase';
+import PanelCPallet from './PanelCPallet';
+import CuentasCPallet from './CuentasCPallet';
 import {cuentasCorrientesGestion,hoyGestion,pesosGestion,revisarBorradorFactura,crearBorradorDesdeCotizacion} from '../utils/gestionCPallet';
 
 const BORRADOR_KEY='sii_cpallet_factura_borrador_v1';
@@ -36,10 +38,9 @@ const fechaCobro=iso=>{
 const medioCobro=id=>({transfer:'Transferencia',cash:'Efectivo',cheque:'Cheque',echeq:'E-Cheq'}[id]||id||'Sin medio');
 const arcaLink='https://www.arca.gob.ar/ws/documentacion/ws-factura-electronica.asp';
 
-export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,onGoIVA,onGoCobros,onOpenAccount,origenCotizacion,onConsumirCotizacion}){
+export default function GestionCPallet({collectItems=[],pagosAvanzados,online=true,pestanaDestino='panel',onGoQuotes,onGoIVA,onGoCobros,onGoPagos,onOpenAccount,origenCotizacion,onConsumirCotizacion}){
   const [tab,setTab]=useState('panel');
-  const [buscar,setBuscar]=useState('');
-  const [cuentaAbierta,setCuentaAbierta]=useState('');
+  const [pasoFactura,setPasoFactura]=useState(0);
   const [borrador,setBorrador]=useState(inicialGuardado);
   const [aviso,setAviso]=useState('');
   const [arca,setArca]=useState(null);
@@ -47,10 +48,14 @@ export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,o
   const [loadingArca,setLoadingArca]=useState(false);
   const [cotejo,setCotejo]=useState(false);
   useEffect(()=>{
+    if(pestanaDestino==='facturacion')setTab('facturacion');
+  },[pestanaDestino]);
+  useEffect(()=>{
     if(!origenCotizacion)return;
     try{
       setBorrador(prev=>crearBorradorDesdeCotizacion(origenCotizacion,prev));
       setTab('facturacion');
+      setPasoFactura(0);
       setAviso('Datos preparados desde la cotización '+origenCotizacion.numero+
         '. Revisá CUIT, condición IVA, tipo de factura y punto de venta antes de emitir. Todavía NO se emitió ningún comprobante fiscal.');
     }catch(error){setAviso(error?.message||'No fue posible preparar la factura.');}
@@ -107,7 +112,7 @@ export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,o
       setBorrador({...iniciar(),...saved});setAviso('Borrador local recuperado.');
     }catch(err){setAviso(err?.message||'No se pudo recuperar el borrador.');}
   };
-  const tabs=[['panel','Panel empresarial'],['facturacion','Facturación ARCA'],['cuentas','Cuentas corrientes']];
+  const tabs=[['panel','Inicio'],['cuentas','Cuentas corrientes'],['facturacion','Facturación ARCA']];
   const kpis=[
     ['Registrado en Cobros',cartera.totales.registradosCentavos,'Importes históricos cargados'],
     ['Cartera pendiente',cartera.totales.saldosCentavos,'Saldo que resta cobrar'],
@@ -116,138 +121,29 @@ export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,o
   ];
   const input='w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-300';
   const buttonSecondary='rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50';
-  return <div className="animate-fade-in space-y-5 px-2 sm:px-0">
-    <header className="rounded-2xl bg-slate-900 p-5 sm:p-6 text-white">
+  return <div className="cpallet-workspace animate-fade-in space-y-5 px-1 sm:px-0">
+    <header className="cpallet-v3-hero">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-widest font-bold text-sky-300">CPallet · Gestión empresarial · Rama de prueba</p>
-          <h1 className="text-xl sm:text-2xl font-black mt-2">Centro de operaciones</h1>
-          <p className="text-sm text-slate-300 mt-2">Unificá facturación, seguimiento de clientes y posición de cobranzas sin perder los módulos anteriores.</p>
+          <p className="text-[10px] uppercase tracking-[.2em] font-extrabold text-blue-200">CPallet Business · SII PALLETS</p>
+          <h1 className="text-2xl sm:text-3xl font-black mt-1.5 tracking-tight">Un sistema. Toda la operación.</h1>
+          <p className="text-sm text-slate-300 mt-1.5">Gestión comercial, financiera y operativa en un mismo lugar.</p>
         </div>
-        <span className="bg-slate-800 rounded-full border border-slate-700 px-3 py-1.5 text-xs font-bold">Etapa 1 · Base operativa</span>
+        <span className="cpallet-version-chip">Vista previa · 3.0</span>
       </div>
     </header>
-    <div role="tablist" aria-label="Secciones de gestión CPallet" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+    <div role="tablist" aria-label="Áreas de CPallet" className="cpallet-workspace-tabs">
       {tabs.map(([id,label])=><button type="button" role="tab" aria-selected={tab===id} key={id}
         onClick={()=>setTab(id)}
-        className={'rounded-xl px-3 py-3 text-sm font-extrabold border '+(tab===id?
-          'bg-blue-800 border-blue-800 text-white':'bg-white border-slate-200 text-slate-700 hover:bg-slate-50')}>
+        className={'cpallet-workspace-tab '+(tab===id?'cpallet-workspace-tab-active':'')}>
         {label}
       </button>)}
     </div>
 
-    {tab==='panel'&&<section role="tabpanel" className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        {kpis.map(([title,value,detail],i)=><div key={title} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title}</p>
-          <strong className={'block text-xl sm:text-2xl mt-2 tabular-nums '+(i===2?'text-rose-700':'text-slate-900')}>{pesosGestion(value/100)}</strong>
-          <p className="text-xs text-slate-500 mt-1">{detail}</p>
-        </div>)}
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <h2 className="text-base font-black text-slate-900">Circuito comercial</h2>
-          <p className="text-sm text-slate-600">Cotización → aprobación / OC → preparación de factura → autorización ARCA → cuenta corriente → cobro.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonSecondary} onClick={onGoQuotes}>Abrir Cotizaciones</button>
-            <button type="button" className={buttonSecondary} onClick={()=>setTab('facturacion')}>Preparar factura</button>
-            <button type="button" className={buttonSecondary} onClick={()=>setTab('cuentas')}>Ver cuentas corrientes</button>
-          </div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <h2 className="text-base font-black text-slate-900">Situación financiera</h2>
-          <p className="text-sm text-slate-600">{cartera.totales.conSaldo} de {cartera.totales.clientes} clientes tienen saldo pendiente.</p>
-          <p className="text-sm text-slate-600">El importe de «Registrado en Cobros» incluye registros históricos manuales y no acredita, por sí solo, emisión fiscal ante ARCA.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonSecondary} onClick={onGoCobros}>Abrir cobranzas actuales</button>
-            <button type="button" className={buttonSecondary} onClick={onGoIVA}>Ver análisis de IVA</button>
-          </div>
-        </div>
-      </div>
-    </section>}
-
-    {tab==='cuentas'&&<section role="tabpanel" className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <h2 className="font-black text-lg text-slate-900">Cuentas corrientes · Clientes</h2>
-        <p className="text-sm text-slate-600 mt-1">Vista ampliada de los mismos datos de Cobros. No duplica registros ni modifica Firebase.</p>
-        <div className="flex flex-wrap gap-2 mt-4">
-          <input className={input+' flex-1 min-w-[210px]'} type="search" aria-label="Buscar cliente o factura"
-            placeholder="Buscar cliente o comprobante…" value={buscar} onChange={e=>setBuscar(e.target.value)}/>
-          <button type="button" onClick={onGoCobros} className={buttonSecondary}>Abrir cobranza operativa</button>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        {[['Clientes',cartera.totales.clientes],['Con deuda',cartera.totales.conSaldo],
-          ['Saldo pendiente',pesosGestion(cartera.totales.saldosCentavos/100)],
-          ['Vencido',pesosGestion(cartera.totales.vencidosCentavos/100)]].map(([label,val])=>
-          <div key={label} className="rounded-xl border border-slate-200 bg-white p-3">
-            <p className="text-xs text-slate-500 font-bold">{label}</p>
-            <p className="text-base font-black text-slate-900 mt-1 break-words">{val}</p>
-          </div>)}
-      </div>
-      {!clientes.length?<p className="rounded-xl bg-white border border-slate-200 p-5 text-sm text-slate-500">No se encontraron clientes para esta búsqueda.</p>:
-      <div className="space-y-3">
-        {clientes.map(c=>{
-          const abierto=cuentaAbierta===c.id;
-          return <article key={c.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-            <button type="button" onClick={()=>setCuentaAbierta(abierto?'':c.id)}
-              aria-expanded={abierto} className="w-full text-left p-4 sm:p-5 flex flex-wrap justify-between items-center gap-3 hover:bg-slate-50">
-              <div className="min-w-0">
-                <strong className="text-base font-black text-slate-900 break-words">{c.cliente}</strong>
-                <p className="text-xs text-slate-500 mt-1">{c.comprobantes.length} comprobantes · {c.pendientes} pendientes · {c.vencidos} vencidos</p>
-              </div>
-              <div className="text-right">
-                <span className="block text-xs text-slate-500 font-bold">Saldo</span>
-                <strong className={'text-lg tabular-nums '+(c.saldoCentavos>0?'text-rose-700':'text-emerald-700')}>
-                  {pesosGestion(c.saldoCentavos/100)}
-                </strong>
-              </div>
-            </button>
-            {abierto&&<div className="border-t border-slate-200 p-3 sm:p-4 space-y-3">
-              <div className="flex flex-wrap gap-2 text-xs font-bold">
-                <span className="rounded-lg bg-slate-100 text-slate-700 p-2">Registrado: {pesosGestion(c.facturadoCentavos/100)}</span>
-                <span className="rounded-lg bg-emerald-50 text-emerald-800 p-2">Cobrado: {pesosGestion(c.cobradoCentavos/100)}</span>
-                <span className="rounded-lg bg-rose-50 text-rose-800 p-2">Vencido: {pesosGestion(c.vencidoCentavos/100)}</span>
-                <span className="rounded-lg bg-amber-50 text-amber-800 p-2">1–7 días: {pesosGestion(c.antiguedadCentavos.de1a7/100)}</span>
-                <span className="rounded-lg bg-amber-50 text-amber-800 p-2">8–30 días: {pesosGestion(c.antiguedadCentavos.de8a30/100)}</span>
-                <span className="rounded-lg bg-rose-50 text-rose-800 p-2">Más de 30 días: {pesosGestion(c.antiguedadCentavos.mas30/100)}</span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-xs border-collapse">
-                  <thead className="bg-slate-100 text-slate-700"><tr>
-                    <th className="text-left p-2">Comprobante</th><th className="text-left p-2">Vencimiento</th>
-                    <th className="text-left p-2">Estado</th><th className="text-right p-2">Original</th>
-                    <th className="text-right p-2">Cobrado</th><th className="text-right p-2">Saldo</th>
-                  </tr></thead>
-                  <tbody>{c.comprobantes.map((p,i)=><tr key={p.id||i} className="border-b border-slate-100">
-                    <td className="p-2 font-bold">{p.numero}</td>
-                    <td className="p-2">{fechaAR(p.vencimiento)}</td>
-                    <td className={'p-2 '+(p.saldoCentavos>0&&p.diasAtraso>0?'text-rose-700 font-extrabold':'text-slate-600')}>
-                      {p.saldoCentavos===0?'Saldado':p.diasAtraso===null?'Sin fecha':p.diasAtraso>0?
-                        'Vencido '+p.diasAtraso+' d':p.diasAtraso===0?'Vence hoy':'En término'}
-                    </td>
-                    <td className="p-2 text-right">{pesosGestion(p.facturadoCentavos/100)}</td>
-                    <td className="p-2 text-right">
-                      {pesosGestion(p.cobradoCentavos/100)}
-                      {p.cobradoCentavos>0&&<div className="mt-1 text-[10px] font-normal text-slate-500 space-y-1">
-                        {p.cobros.length?p.cobros.map((c,i)=><div key={i} className="border-t border-dashed border-slate-200 pt-1">
-                          {fechaCobro(c.date)} · {medioCobro(c.method)} · {pesosGestion(c.amount)}
-                          {c.proof?' · '+c.proof:''}
-                        </div>):<span>Sin desglose histórico</span>}
-                      </div>}
-                    </td>
-                    <td className="p-2 text-right font-black">{pesosGestion(p.saldoCentavos/100)}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
-              <div className="flex justify-end"><button type="button" className={buttonSecondary} onClick={()=>onOpenAccount(c.cliente)}>
-                Ir a Cobros · {c.cliente}
-              </button></div>
-            </div>}
-          </article>;
-        })}
-      </div>}
-    </section>}
+    {tab==='panel'&&<PanelCPallet cartera={cartera} collectItems={collectItems} pagosAvanzados={pagosAvanzados}
+      onCotizaciones={onGoQuotes} onFactura={()=>{setPasoFactura(0);setTab('facturacion');}}
+      onCuentas={()=>setTab('cuentas')} onCobros={onGoCobros} onPagos={onGoPagos} onIVA={onGoIVA}/>}
+    {tab==='cuentas'&&<CuentasCPallet cartera={cartera} collectItems={collectItems} onOpenAccount={onOpenAccount}/>}
 
     {tab==='facturacion'&&<section role="tabpanel" className="space-y-4">
       <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
