@@ -55,6 +55,11 @@ const detallesParciales=(item,abonadoCentavos)=>{
 const fechaPagoAR=value=>{
   if(!value)return 'Sin fecha';
   const iso=String(value);
+  // Las fechas sin hora son días contables, no instantes UTC.
+  const soloDia=iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(soloDia)return soloDia[3]+'/'+soloDia[2]+'/'+soloDia[1];
+  const diaAR=iso.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(diaAR)return iso;
   const date=new Date(iso);
   if(!Number.isNaN(date.getTime())){
     return new Intl.DateTimeFormat('es-AR',{
