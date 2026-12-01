@@ -1,0 +1,27 @@
+name: CPallet · comprobaciones de la rama de prueba
+
+on:
+  push:
+    branches:
+      - staging/cpallet-gestion-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Tests y compilación Vite
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Obtener rama
+        uses: actions/checkout@v4
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+      - name: Verificar lógica, endpoints y compilar
+        run: npm run build
