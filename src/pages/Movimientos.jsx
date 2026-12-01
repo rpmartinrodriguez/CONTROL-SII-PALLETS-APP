@@ -6,6 +6,8 @@ import {
 } from '../components/Icons';
 import { formatMoney, formatDate, getCategoryLabel, getCategoryColor } from '../utils/helpers';
 import ResumenCuentasCobros from './ResumenCuentasCobros';
+import { resumirSaldosCuentasCorrientes, htmlSaldosCuentasCorrientes } from '../utils/saldosCuentasCorrientes';
+import { handleReportAction } from '../utils/helpers';
 
 export default function Movimientos({
     mode, theme, payTab, setPayTab, totalRealizados, balanceData, dashboardData, activeFilter, setActiveFilter,
@@ -16,6 +18,20 @@ export default function Movimientos({
 }) {
     // Nuevo estado local para controlar qué cliente tiene su "Historial de Pagadas" abierto
     const [expandedHistory, setExpandedHistory] = useState({});
+    const imprimirSaldosGenerales = () => {
+        // Usa todos los documentos de Cobros, sin limitarse a un cliente, fecha o filtro visual.
+        const resumen=resumirSaldosCuentasCorrientes(collectItems);
+        if(!resumen.clientes){
+            window.alert('No hay saldos pendientes para imprimir.');
+            return;
+        }
+        const fecha=new Date().toLocaleDateString('es-AR');
+        handleReportAction(
+            'SII PALLETS · Saldos generales de cuentas corrientes',
+            htmlSaldosCuentasCorrientes(resumen,fecha),'print',
+            'SII_Estado_General_Cuentas_Corrientes'
+        );
+    };
 
     const getTypeIcon = (subtype) => {
         switch(subtype) { 
@@ -178,7 +194,19 @@ export default function Movimientos({
             )}
 
             {/* Informe de cuentas 1/2: usa todos los registros, no la lista filtrada de la vista. */}
-            {mode === 'collect' && <ResumenCuentasCobros collectItems={collectItems} />}
+            {mode === 'collect' && <>
+                <div className="mb-4 rounded-xl border border-blue-200 bg-white p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                    <div>
+                        <p className="text-sm font-extrabold text-slate-900">Cuentas corrientes · Saldos generales</p>
+                        <p className="text-xs text-slate-500 mt-1">Imprimir todos los clientes con deuda, sus saldos y el total general, sin aplicar filtros.</p>
+                    </div>
+                    <button type="button" onClick={imprimirSaldosGenerales}
+                        className="inline-flex justify-center items-center gap-2 rounded-xl bg-blue-800 hover:bg-blue-900 text-white px-4 py-3 text-sm font-bold shrink-0">
+                        <IconPrinter className="w-4 h-4"/> Imprimir todos los saldos
+                    </button>
+                </div>
+                <ResumenCuentasCobros collectItems={collectItems}/>
+            </>}
 
             {/* Total Card */}
             {payTab !== 'bancos' && (
