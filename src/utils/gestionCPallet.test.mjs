@@ -100,3 +100,20 @@ test('ARCA requiere autenticación administrativa y no expone secretos al navega
   assert.match(app,/mode === 'gestion'/);
   assert.match(nav,/id:'gestion'/);
 });
+
+test('antigüedad de deuda discrimina 1–7, 8–30 y más de 30 días sin perder saldos',()=>{
+  const items=[
+    {payee:'Cliente C',amount:100,paidAmount:0,status:'pending',dueDate:'2026-11-30'},
+    {payee:'Cliente C',amount:200,status:'pending',dueDate:'2026-11-15'},
+    {payee:'Cliente C',amount:300,status:'pending',dueDate:'2026-10-01'},
+    {payee:'Cliente C',amount:400,status:'pending',dueDate:'2026-12-02'},
+    {payee:'Cliente C',amount:50,status:'pending'}
+  ];
+  const cuenta=cuentasCorrientesGestion(items,'2026-12-01').clientes[0];
+  assert.equal(cuenta.antiguedadCentavos.de1a7,10000);
+  assert.equal(cuenta.antiguedadCentavos.de8a30,20000);
+  assert.equal(cuenta.antiguedadCentavos.mas30,30000);
+  assert.equal(cuenta.antiguedadCentavos.corriente,40000);
+  assert.equal(cuenta.antiguedadCentavos.sinFecha,5000);
+  assert.equal(cuenta.saldoCentavos,105000);
+});
