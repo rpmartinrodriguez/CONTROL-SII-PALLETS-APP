@@ -23,6 +23,7 @@ const Caja = lazy(() => import('./pages/Caja'));
 const Movimientos = lazy(() => import('./pages/Movimientos'));
 const Balance = lazy(() => import('./pages/Balance'));
 const Facturacion = lazy(() => import('./pages/Facturacion'));
+const GestionCPallet = lazy(() => import('./pages/GestionCPallet'));
 const PresupuestosPDF = lazy(() => import('./pages/PresupuestosPDF'));
 const TransferenciaFirestore = lazy(() => import('./pages/TransferenciaFirestore'));
 import { conectarBasesOriginales } from './utils/conectarFirebaseOriginales';
@@ -93,6 +94,7 @@ export default function App() {
     const [editingId, setEditingId] = useState(null); 
     const [expandedGroups, setExpandedGroups] = useState({});
     const [searchTerm, setSearchTerm] = useState("");
+    const [cotizacionOrigenFactura,setCotizacionOrigenFactura]=useState(null);
     const [showNotifPanel, setShowNotifPanel] = useState(false);
     const [focoPago, setFocoPago] = useState('');
     const [notifPermission, setNotifPermission] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'default');
@@ -1137,6 +1139,16 @@ export default function App() {
         // Borrar no dispara una lectura global de Cobros/Pagos.
     };
 
+    const abrirCuentaDesdeGestion=(cliente)=>{
+        changeMode('collect');
+        setActiveFilter('all');
+        setSelectedDateFilter(null);
+        setSearchTerm(String(cliente||'').slice(0,120));
+    };
+    const prepararFacturaDesdeCotizacion=(quote)=>{
+        setCotizacionOrigenFactura(quote);
+        changeMode('gestion');
+    };
     const changeMode = (newMode) => {
         setMode(newMode);
         setPayTab('pendientes');
@@ -1273,7 +1285,16 @@ export default function App() {
                     </section>
                 )}
 
-                {mode === 'quotesPDF' && <PresupuestosPDF />}
+                {mode === 'quotesPDF' && <PresupuestosPDF onPrepararFactura={prepararFacturaDesdeCotizacion}/>}
+                {mode === 'gestion' && <GestionCPallet
+                    collectItems={collectItems} online={online}
+                    origenCotizacion={cotizacionOrigenFactura}
+                    onConsumirCotizacion={()=>setCotizacionOrigenFactura(null)}
+                    onGoQuotes={()=>changeMode('quotesPDF')}
+                    onGoIVA={()=>changeMode('billing')}
+                    onGoCobros={()=>changeMode('collect')}
+                    onOpenAccount={abrirCuentaDesdeGestion}
+                />}
                 {mode === 'migration' && <TransferenciaFirestore rol="destino" exportarOrigenes={conectarBasesOriginales} />}
 
                 {mode === 'billing' && (
