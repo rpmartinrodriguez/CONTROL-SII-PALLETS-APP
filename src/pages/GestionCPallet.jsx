@@ -297,6 +297,7 @@ export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,o
             <label className="text-xs font-bold text-slate-700">Condición frente al IVA
               <select className={input+' mt-1'} value={borrador.condicionIVA} onChange={e=>modificar('condicionIVA',e.target.value)}>
                 <option value="">Seleccionar…</option>
+                <option value="No especificado">No especificado (revisar)</option>
                 <option value="Responsable Inscripto">Responsable inscripto</option>
                 <option value="Monotributista">Monotributista</option>
                 <option value="Exento">Exento</option>
