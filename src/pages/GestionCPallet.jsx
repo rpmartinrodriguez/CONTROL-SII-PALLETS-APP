@@ -113,12 +113,6 @@ export default function GestionCPallet({collectItems=[],pagosAvanzados,online=tr
     }catch(err){setAviso(err?.message||'No se pudo recuperar el borrador.');}
   };
   const tabs=[['panel','Inicio'],['cuentas','Cuentas corrientes'],['facturacion','Facturación ARCA']];
-  const kpis=[
-    ['Registrado en Cobros',cartera.totales.registradosCentavos,'Importes históricos cargados'],
-    ['Cartera pendiente',cartera.totales.saldosCentavos,'Saldo que resta cobrar'],
-    ['Cartera vencida',cartera.totales.vencidosCentavos,'Facturas y comprobantes atrasados'],
-    ['Próximos 7 días',cartera.totales.proximosCentavos,'Vencen hoy o dentro de la semana']
-  ];
   const input='w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-300';
   const buttonSecondary='rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50';
   return <div className="cpallet-workspace animate-fade-in space-y-5 px-1 sm:px-0">
@@ -146,12 +140,12 @@ export default function GestionCPallet({collectItems=[],pagosAvanzados,online=tr
     {tab==='cuentas'&&<CuentasCPallet cartera={cartera} collectItems={collectItems} onOpenAccount={onOpenAccount}/>}
 
     {tab==='facturacion'&&<section role="tabpanel" className="space-y-4">
-      <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
+      <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
         <strong>Integración ARCA en preparación.</strong> Este formulario genera únicamente borradores locales.
         La emisión fiscal y la obtención de CAE no se ejecutan ni se simulan como autorizadas hasta completar homologación, certificados, punto de venta y controles del servidor.
       </div>
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <article className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.55fr)_minmax(285px,.85fr)] gap-4 items-start">
+        <article className="cpallet-panel-card order-2 cpallet-fiscal-status space-y-3">
           <div className="flex flex-wrap gap-2 justify-between">
             <div>
               <h2 className="font-black text-lg text-slate-900">Conexión fiscal segura</h2>
@@ -176,14 +170,31 @@ export default function GestionCPallet({collectItems=[],pagosAvanzados,online=tr
           <p className="text-xs text-slate-500">La clave fiscal no se solicita ni se almacena en esta pantalla. Se utilizan certificados digitales y permisos de web services gestionados en ARCA.</p>
         </article>
 
-        <article className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
-          <h2 className="font-black text-lg text-slate-900">Borrador de factura</h2>
+        <article className="cpallet-panel-card order-1 space-y-4">
+          <div className="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <p className="cpallet-eyebrow">Facturación / Preparación</p>
+              <h2 className="font-black text-lg text-slate-900">Borrador de factura</h2>
+            </div>
+            <span className="text-[11px] font-bold rounded-full bg-blue-50 text-blue-800 px-3 py-1.5 border border-blue-100">
+              Paso {pasoFactura+1} de 3
+            </span>
+          </div>
+          <nav className="cpallet-wizard-steps" aria-label="Pasos para preparar factura">
+            {['Cliente y datos fiscales','Productos y cantidades','Revisión'].map((nombre,i)=><button
+              key={nombre} type="button" onClick={()=>setPasoFactura(i)}
+              className={'cpallet-wizard-step '+(pasoFactura===i?'cpallet-wizard-step-active':'')}
+              aria-current={pasoFactura===i?'step':undefined}>
+              <span className="cpallet-step-number">{i+1}</span>
+              <span>{nombre}</span>
+            </button>)}
+          </nav>
           {borrador.referenciaCotizacion&&<div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-xs text-emerald-900">
             <strong>Origen: Cotización {borrador.referenciaCotizacion}</strong>
             {borrador.notaOC&&<p className="mt-1">OC / referencia comercial: {borrador.notaOC}</p>}
             <p className="mt-1">Los ítems se copiaron como valores comerciales NETOS. Verificá sus impuestos y la condición fiscal; no se generó una factura ARCA.</p>
           </div>}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {pasoFactura===0&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-xs font-bold text-slate-700 sm:col-span-2">Cliente / razón social
               <input className={input+' mt-1'} value={borrador.cliente} onChange={e=>modificar('cliente',e.target.value)} placeholder="Razón social"/>
             </label>
@@ -217,8 +228,8 @@ export default function GestionCPallet({collectItems=[],pagosAvanzados,online=tr
                 <option value="1">Productos</option><option value="2">Servicios</option><option value="3">Productos y servicios</option>
               </select>
             </label>
-          </div>
-          <div className="space-y-2 border-t border-slate-100 pt-3">
+          </div>}
+          {pasoFactura===1&&<div className="space-y-2 border-t border-slate-100 pt-3">
             <h3 className="text-sm font-black text-slate-900">Renglones · precios netos, sin IVA</h3>
             {borrador.items.map((item,i)=><div key={i} className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
               <div className="flex gap-2">
@@ -240,28 +251,48 @@ export default function GestionCPallet({collectItems=[],pagosAvanzados,online=tr
               </div>
             </div>)}
             <button type="button" onClick={agregarItem} disabled={borrador.items.length>=100} className={buttonSecondary}>+ Agregar producto</button>
-          </div>
-          <div className="rounded-xl bg-slate-100 p-3 text-xs text-slate-700 space-y-1">
+            <p className="text-xs text-slate-500">La cantidad y el precio neto se cargan por renglón. La autorización fiscal definirá el impuesto aplicable.</p>
+          </div>}
+          {pasoFactura===2&&<div className="space-y-3">
+            <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm space-y-2">
+              <h3 className="font-black text-slate-900">Datos a revisar</h3>
+              <p className="text-slate-600">Cliente: <strong className="text-slate-900">{borrador.cliente||'Sin cargar'}</strong></p>
+              <p className="text-slate-600">CUIT: {borrador.cuitReceptor||'Sin cargar'} · IVA: {borrador.condicionIVA||'Sin especificar'}</p>
+              <p className="text-slate-600">Comprobante: {borrador.tipo} · PV: {borrador.puntoVenta||'Sin configurar'} · {fechaAR(borrador.fecha)}</p>
+              <p className="text-slate-600">Productos: {borrador.items.length} renglón(es)</p>
+              {borrador.referenciaCotizacion&&<p className="text-blue-800 text-xs">Cotización origen: {borrador.referenciaCotizacion}</p>}
+            </div>
+            <div className="rounded-xl bg-slate-100 p-3 text-xs text-slate-700 space-y-1">
             <p>Neto estimado: <strong>{pesosGestion(revision.netoCentavos/100)}</strong></p>
             <p>IVA estimado 21%: <strong>{pesosGestion(revision.ivaEstimadoCentavos/100)}</strong></p>
             <p className="text-sm font-black">Total preliminar: {pesosGestion(revision.totalEstimadoCentavos/100)}</p>
             <p className="text-amber-800">Cálculo comercial preliminar, no determina todavía alícuotas fiscales.</p>
           </div>
           <div className="space-y-1">
-            {revision.errores.slice(0,5).map((err,i)=><p key={i} className="text-xs text-amber-800">• {err}</p>)}
-          </div>
-          {aviso&&<p role="status" className="rounded-lg bg-blue-50 border border-blue-100 p-3 text-sm text-blue-900">{aviso}</p>}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={guardarBorrador}
-              className="rounded-xl bg-blue-800 text-white px-4 py-3 text-sm font-black hover:bg-blue-900">Guardar borrador local</button>
-            <button type="button" onClick={recuperar} className={buttonSecondary}>Recuperar</button>
-            <button type="button" onClick={limpiar} className={buttonSecondary}>Limpiar</button>
+            {revision.valido?<p className="text-xs text-emerald-800">Datos comerciales completos para un borrador. La validación fiscal oficial sigue pendiente.</p>:
+              revision.errores.slice(0,8).map((err,i)=><p key={i} className="text-xs text-amber-800">• {err}</p>)}
           </div>
           <button type="button" disabled aria-disabled="true"
             title="Falta conectar y homologar la emisión fiscal WSFEv1"
             className="w-full rounded-xl bg-slate-200 text-slate-500 font-extrabold p-3 cursor-not-allowed">
             Emitir factura y obtener CAE · Próxima etapa
           </button>
+          </div>}
+          {aviso&&<p role="status" className="rounded-lg bg-blue-50 border border-blue-100 p-3 text-sm text-blue-900">{aviso}</p>}
+          <div className="cpallet-wizard-footer">
+            <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={guardarBorrador}
+              className="rounded-xl bg-blue-800 text-white px-4 py-3 text-sm font-black hover:bg-blue-900">Guardar borrador local</button>
+            <button type="button" onClick={recuperar} className={buttonSecondary}>Recuperar</button>
+            <button type="button" onClick={limpiar} className={buttonSecondary}>Limpiar</button>
+            </div>
+            <div className="flex gap-2">
+              {pasoFactura>0&&<button type="button" className={buttonSecondary}
+                onClick={()=>setPasoFactura(v=>Math.max(0,v-1))}>← Anterior</button>}
+              {pasoFactura<2&&<button type="button" className="cpallet-btn-primary"
+                onClick={()=>setPasoFactura(v=>Math.min(2,v+1))}>Siguiente →</button>}
+            </div>
+          </div>
         </article>
       </div>
     </section>}
