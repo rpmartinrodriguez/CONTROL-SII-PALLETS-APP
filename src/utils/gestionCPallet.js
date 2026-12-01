@@ -38,7 +38,8 @@ export function cuentasCorrientesGestion(items=[],hoy=hoyGestion()){
     if(!cuentas.has(key))cuentas.set(key,{
       id:key,cliente:nombre,comprobantes:[],facturadoCentavos:0,
       cobradoCentavos:0,saldoCentavos:0,vencidoCentavos:0,
-      proximosCentavos:0,vencidos:0,pendientes:0
+      proximosCentavos:0,vencidos:0,pendientes:0,
+      antiguedadCentavos:{corriente:0,de1a7:0,de8a30:0,mas30:0,sinFecha:0}
     });
     const cuenta=cuentas.get(key);
     const bruto=Math.max(0,centavos(item.amount));
@@ -50,8 +51,16 @@ export function cuentasCorrientesGestion(items=[],hoy=hoyGestion()){
     cuenta.saldoCentavos+=saldo;
     if(saldo>0){
       cuenta.pendientes++;
-      if(dias!==null&&dias>0){cuenta.vencidos++;cuenta.vencidoCentavos+=saldo;}
-      else if(dias!==null&&dias<=0&&dias>=-7){cuenta.proximosCentavos+=saldo;}
+      if(dias!==null&&dias>0){
+        cuenta.vencidos++;cuenta.vencidoCentavos+=saldo;
+        if(dias<=7)cuenta.antiguedadCentavos.de1a7+=saldo;
+        else if(dias<=30)cuenta.antiguedadCentavos.de8a30+=saldo;
+        else cuenta.antiguedadCentavos.mas30+=saldo;
+      }else if(dias===null)cuenta.antiguedadCentavos.sinFecha+=saldo;
+      else{
+        cuenta.antiguedadCentavos.corriente+=saldo;
+        if(dias>=-7)cuenta.proximosCentavos+=saldo;
+      }
     }
     cuenta.comprobantes.push({
       id:String(item.id||''),numero:String(item.number||'S/N'),
