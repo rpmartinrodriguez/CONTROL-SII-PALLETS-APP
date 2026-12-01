@@ -105,3 +105,49 @@ test('días calendario: hoy, futuro, vencido, bisiestos y fechas inválidas',()=
   assert.equal(hoyArgentinaISO(new Date('2026-12-01T02:30:00Z')),'2026-11-30');
   assert.equal(hoyArgentinaISO(new Date('2026-12-01T03:30:00Z')),'2026-12-01');
 });
+
+test('debajo de Cobrado a cuenta detalla fecha, medio, importe y referencia de cada parcial',()=>{
+  const datos=[
+    {payee:'Empresa X',number:'FC-101',status:'partial',amount:2000,paidAmount:750,
+      paymentHistory:[
+        {amount:250,method:'transfer',proof:'TRX-101',date:'2026-11-27T14:00:00.000Z'},
+        {amount:500,method:'cheque',proof:'CHQ 012',date:'2026-11-30T14:00:00.000Z'}
+      ]},
+    {payee:'Empresa Y',number:'FC-102',status:'pending',amount:300,paidAmount:0,paymentHistory:[]}
+  ];
+  const snapshot=JSON.stringify(datos);
+  const resumen=resumirSaldosCuentasCorrientes(datos);
+  const factura=resumen.filas.find(x=>x.cliente==='Empresa X').facturas[0];
+  const html=htmlSaldosCuentasCorrientes(resumen,'01/12/2026','2026-12-01');
+  assert.equal(factura.detallesCobro.length,2);
+  assert.equal(factura.abonadoCentavos,75000);
+  assert.equal(factura.saldoCentavos,125000);
+  assert.match(html,/27\/11\/2026 · Transferencia/);
+  assert.match(html,/TRX-101/);
+  assert.match(html,/30\/11\/2026 · Cheque/);
+  assert.match(html,/CHQ 012/);
+  assert.equal((html.match(/class="sii-pago-linea"/g)||[]).length,2);
+  assert.equal(JSON.stringify(datos),snapshot);
+});
+
+test('usa el último comprobante histórico si no existe paymentHistory y nunca inventa un medio',()=>{
+  const resumen=resumirSaldosCuentasCorrientes([
+    {payee:'Antiguo',number:'F-01',amount:500,paidAmount:100,status:'partial',
+      paymentDetails:{date:'2026-12-01T12:00:00.000Z',method:'cash',proof:'REC-22',amount:100}},
+    {payee:'Sin detalle',number:'F-02',amount:500,paidAmount:120,status:'partial'}
+  ]);
+  const html=htmlSaldosCuentasCorrientes(resumen,'01/12/2026','2026-12-01');
+  assert.match(html,/Efectivo/);
+  assert.match(html,/REC-22/);
+  assert.match(html,/Sin detalle registrado/);
+});
+
+test('escapa referencias del historial de pagos para no inyectar HTML',()=>{
+  const resumen=resumirSaldosCuentasCorrientes([
+    {payee:'Cliente',number:'F-01',amount:1000,paidAmount:300,status:'partial',
+      paymentHistory:[{amount:300,method:'transfer',date:'2026-11-26T12:00:00Z',proof:'<img src=x onerror=alert(1)>'}]}
+  ]);
+  const html=htmlSaldosCuentasCorrientes(resumen,'01/12/2026','2026-12-01');
+  assert.ok(!html.includes('<img src=x onerror=alert(1)>'));
+  assert.ok(html.includes('&lt;img src=x'));
+});
