@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resumirSaldosCuentasCorrientes,htmlSaldosCuentasCorrientes} from './saldosCuentasCorrientes.js';
+import {resumirSaldosCuentasCorrientes,htmlSaldosCuentasCorrientes,diasDeAtraso,hoyArgentinaISO} from './saldosCuentasCorrientes.js';
 
 const movimientos=[
   {id:'a',payee:'Cliente Uno',number:'F-01',amount:1000,paidAmount:250,status:'partial'},
@@ -70,4 +70,38 @@ test('cada cliente tiene su sección, todas sus facturas y un subtotal propio',(
   assert.ok(!sectionA.includes('FAC-03'),'No mezclar facturas de otro cliente en el mismo apartado');
   assert.match(sectionA,/SUBTOTAL/);
   assert.match(html,/TOTAL GENERAL DE TODAS LAS CUENTAS/);
+});
+
+test('marca en rojo facturas vencidas y muestra días exactos según Argentina',()=>{
+  const data=[
+    {payee:'Cliente A',number:'FACT-01',dueDate:'2026-11-20',amount:200,status:'pending'},
+    {payee:'Cliente A',number:'FACT-02',dueDate:'2026-12-01',amount:100,status:'pending'},
+    {payee:'Cliente A',number:'FACT-03',dueDate:'2026-12-05',amount:300,status:'pending'},
+    {payee:'Cliente B',number:'FACT-04',dueDate:'2026-11-30',amount:500,status:'pending'},
+    {payee:'Cliente B',number:'FACT-05',amount:125,status:'pending'}
+  ];
+  const resumen=resumirSaldosCuentasCorrientes(data);
+  const originalTotal=resumen.totalSaldoCentavos;
+  const html=htmlSaldosCuentasCorrientes(resumen,'01/12/2026','2026-12-01');
+  assert.match(html,/Estado \/ atraso/);
+  assert.match(html,/VENCIDA · 11 días/);
+  assert.match(html,/VENCIDA · 1 día/);
+  assert.match(html,/Vence hoy/);
+  assert.match(html,/Faltan 4 días/);
+  assert.match(html,/Sin fecha/);
+  assert.equal((html.match(/class="sii-vencida"/g)||[]).length,2);
+  assert.match(html,/style="color:#b91c1c;font-weight:900"/);
+  assert.match(html,/colspan="3"><strong>SUBTOTAL/);
+  assert.equal(resumen.totalSaldoCentavos,originalTotal,'No se altera el saldo con el cálculo de días');
+});
+
+test('días calendario: hoy, futuro, vencido, bisiestos y fechas inválidas',()=>{
+  assert.equal(diasDeAtraso('2026-11-30','2026-12-01'),1);
+  assert.equal(diasDeAtraso('2026-12-01','2026-12-01'),0);
+  assert.equal(diasDeAtraso('2026-12-06','2026-12-01'),-5);
+  assert.equal(diasDeAtraso('2024-02-29','2024-03-01'),1);
+  assert.equal(diasDeAtraso('2026-02-30','2026-03-01'),null);
+  assert.equal(diasDeAtraso('','2026-12-01'),null);
+  assert.equal(hoyArgentinaISO(new Date('2026-12-01T02:30:00Z')),'2026-11-30');
+  assert.equal(hoyArgentinaISO(new Date('2026-12-01T03:30:00Z')),'2026-12-01');
 });
