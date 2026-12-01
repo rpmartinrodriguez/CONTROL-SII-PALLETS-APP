@@ -13,7 +13,7 @@ export function resumirSaldosCuentasCorrientes(items=[]){
     const pendiente=Math.max(0,cents(item.amount)-cents(item.paidAmount));
     if(pendiente<=0)continue;
     const nombre=String(item.payee||'').trim()||'SIN NOMBRE';
-    const key=nombre.replace(/\\s+/g,' ').toLocaleUpperCase('es-AR');
+    const key=nombre.replace(/\s+/g,' ').toLocaleUpperCase('es-AR');
     if(!clientes.has(key))clientes.set(key,{cliente:nombre,comprobantes:0,originalCentavos:0,abonadoCentavos:0,saldoCentavos:0});
     const row=clientes.get(key);
     row.comprobantes++;
