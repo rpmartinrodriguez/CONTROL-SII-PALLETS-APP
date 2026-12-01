@@ -11,7 +11,8 @@ const principales = [
   { id: 'cashbox', nombre: 'Caja', Icono: IconBox }
 ];
 const otros = [
-  { id: 'billing', nombre: 'Facturación', Icono: IconFileText },
+  { id: 'gestion', nombre: 'CPallet · Gestión', Icono: IconBriefcase },
+  { id: 'billing', nombre: 'Análisis IVA', Icono: IconFileText },
   { id: 'quotesPDF', nombre: 'Cotizaciones', Icono: IconFileText },
   { id: 'wallet', nombre: 'Cartera', Icono: IconFolder },
   { id: 'pallets', nombre: 'Pallets', Icono: IconLayers },
