@@ -11,6 +11,29 @@ const fechaAR = value=>{
   return m ? m[3]+'/'+m[2]+'/'+m[1] : '—';
 };
 
+// Días calendario según la fecha de Argentina, sin diferencias de horas
+// entre equipos ni cambios en los importes contables.
+export function hoyArgentinaISO(fecha=new Date()){
+  const parts=new Intl.DateTimeFormat('en-US',{
+    timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'
+  }).formatToParts(fecha);
+  const value=type=>parts.find(x=>x.type===type)?.value;
+  return value('year')+'-'+value('month')+'-'+value('day');
+}
+const diaUTC=valor=>{
+  const m=String(valor||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+  if(!m)return null;
+  const [year,month,day]=m.slice(1).map(Number);
+  const utc=Date.UTC(year,month-1,day);
+  const valid=new Date(utc);
+  if(valid.getUTCFullYear()!==year||valid.getUTCMonth()!==month-1||valid.getUTCDate()!==day)return null;
+  return utc;
+};
+export function diasDeAtraso(vencimiento,hoy=hoyArgentinaISO()){
+  const vence=diaUTC(vencimiento),actual=diaUTC(hoy);
+  return vence===null||actual===null?null:Math.round((actual-vence)/86400000);
+}
+
 export function resumirSaldosCuentasCorrientes(items=[]){
   const clientes=new Map();
   for(const item of items){
@@ -50,15 +73,22 @@ export function resumirSaldosCuentasCorrientes(items=[]){
   };
 }
 
-export function htmlSaldosCuentasCorrientes(resumen,fecha=new Date().toLocaleDateString('es-AR')){
+export function htmlSaldosCuentasCorrientes(resumen,fecha=new Date().toLocaleDateString('es-AR'),hoy=hoyArgentinaISO()){
   const secciones=resumen.filas.map((cliente,index)=>{
-    const movimientos=cliente.facturas.map(f=>`<tr>
+    const movimientos=cliente.facturas.map(f=>{
+      const dias=diasDeAtraso(f.vencimiento,hoy);
+      const estado=dias===null?'Sin fecha':
+        dias>0?'VENCIDA · '+dias+' '+(dias===1?'día':'días'):
+        dias===0?'Vence hoy':'Faltan '+(-dias)+' '+(dias===-1?'día':'días');
+      return `<tr>
       <td>${escapeHtml(f.numero)}</td>
       <td class="date">${escapeHtml(fechaAR(f.vencimiento))}</td>
+      <td class="${dias>0?'sii-vencida':''}"${dias>0?' style="color:#b91c1c;font-weight:900"':''}>${estado}</td>
       <td class="amount">${money(f.originalCentavos)}</td>
       <td class="amount">${f.abonadoCentavos>0?money(f.abonadoCentavos):'—'}</td>
       <td class="amount red">${money(f.saldoCentavos)}</td>
-    </tr>`).join('');
+    </tr>`;
+    }).join('');
     return `<section class="sii-cuenta-cliente">
       <div class="sii-cliente-cabecera">
         <strong>${index+1}. ${escapeHtml(cliente.cliente)}</strong>
@@ -66,14 +96,14 @@ export function htmlSaldosCuentasCorrientes(resumen,fecha=new Date().toLocaleDat
       </div>
       <table class="sii-cuenta-detalle">
         <thead><tr>
-          <th>Factura / Referencia</th><th>Vencimiento</th>
+          <th>Factura / Referencia</th><th>Vencimiento</th><th>Estado / atraso</th>
           <th class="amount">Importe original</th>
           <th class="amount">Cobrado a cuenta</th>
           <th class="amount">Saldo pendiente</th>
         </tr></thead>
         <tbody>${movimientos}</tbody>
         <tfoot><tr class="sii-subtotal">
-          <td colspan="2"><strong>SUBTOTAL · ${escapeHtml(cliente.cliente)}</strong></td>
+          <td colspan="3"><strong>SUBTOTAL · ${escapeHtml(cliente.cliente)}</strong></td>
           <td class="amount">${money(cliente.originalCentavos)}</td>
           <td class="amount">${money(cliente.abonadoCentavos)}</td>
           <td class="amount red"><strong>${money(cliente.saldoCentavos)}</strong></td>
@@ -92,7 +122,12 @@ export function htmlSaldosCuentasCorrientes(resumen,fecha=new Date().toLocaleDat
       overflow-wrap:anywhere}
     .sii-cuenta-detalle th{font-size:9px}
     .sii-cuenta-detalle td{font-size:10px}
+    .sii-cuenta-detalle th:nth-child(1){width:17%}
+    .sii-cuenta-detalle th:nth-child(2){width:13%}
+    .sii-cuenta-detalle th:nth-child(3){width:17%}
     .sii-cuenta-detalle .date{white-space:nowrap}
+    .sii-cuenta-detalle .sii-vencida{color:#b91c1c!important;font-weight:900!important;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact}
     .sii-cuenta-detalle .sii-subtotal td{background:#f1f5f9;border-top:2px solid #94a3b8;
       font-weight:800;font-size:10px}
     .sii-cuenta-detalle tr{break-inside:avoid;page-break-inside:avoid}
@@ -103,7 +138,7 @@ export function htmlSaldosCuentasCorrientes(resumen,fecha=new Date().toLocaleDat
     @media print{.sii-cuenta-cliente{margin-bottom:18px}}
   </style>
   <h1>Estado general de cuentas corrientes</h1>
-  <p class="meta">SII PALLETS · Tu producción, nuestro compromiso. · Emitido: ${escapeHtml(fecha)}</p>
+  <p class="meta">SII PALLETS · Tu producción, nuestro compromiso. · Emitido: ${escapeHtml(fecha)} · Vencimientos al ${escapeHtml(fechaAR(hoy))}</p>
   <div class="total-box">Clientes con deuda: ${resumen.clientes} &nbsp; · &nbsp;
     Facturas pendientes: ${resumen.comprobantes} &nbsp; · &nbsp;
     <strong>Saldo general: ${money(resumen.totalSaldoCentavos)}</strong>
