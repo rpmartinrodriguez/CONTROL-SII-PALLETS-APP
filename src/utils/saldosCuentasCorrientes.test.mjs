@@ -29,6 +29,8 @@ test('una factura anulada y otra parcialmente cobrada se incluyen en su saldo ac
   ]);
   assert.equal(r.filas.length,1);
   assert.equal(r.filas[0].saldoCentavos,310000);
+  assert.equal(r.filas[0].facturas.length,2);
+  assert.equal(r.filas[0].facturas[0].saldoCentavos,250000);
 });
 
 test('el informe no muestra clientes sin deuda y escapa el contenido del nombre',()=>{
@@ -42,4 +44,30 @@ test('el informe no muestra clientes sin deuda y escapa el contenido del nombre'
   assert.ok(!html.includes('<img src=x'));
   assert.ok(html.includes('&lt;img'));
   assert.ok(html.includes('01/12/2026'));
+});
+
+test('cada cliente tiene su sección, todas sus facturas y un subtotal propio',()=>{
+  const data=[
+    {payee:'Cliente A',number:'FAC-01',dueDate:'2026-12-05',amount:1200,paidAmount:200,status:'partial'},
+    {payee:'Cliente B',number:'FAC-03',dueDate:'2026-12-10',amount:350,paidAmount:0,status:'pending'},
+    {payee:'CLIENTE A ',number:'FAC-02',dueDate:'2026-12-07',amount:600,paidAmount:0,status:'pending'},
+    {payee:'Cliente B',number:'FAC-04',dueDate:'2026-12-12',amount:400,paidAmount:400,status:'paid'}
+  ];
+  const resumen=resumirSaldosCuentasCorrientes(data);
+  const html=htmlSaldosCuentasCorrientes(resumen,'01/12/2026');
+  assert.equal(resumen.clientes,2);
+  assert.equal(resumen.comprobantes,3);
+  assert.equal(resumen.totalSaldoCentavos,195000);
+  assert.equal((html.match(/class="sii-cuenta-cliente"/g)||[]).length,2);
+  assert.equal((html.match(/class="sii-subtotal"/g)||[]).length,2);
+  assert.match(html,/FAC-01/);
+  assert.match(html,/FAC-02/);
+  assert.match(html,/FAC-03/);
+  assert.ok(!html.includes('FAC-04'));
+  const sectionA=html.slice(html.indexOf('1. Cliente A'),html.indexOf('</section>',html.indexOf('1. Cliente A')));
+  assert.match(sectionA,/FAC-01/);
+  assert.match(sectionA,/FAC-02/);
+  assert.ok(!sectionA.includes('FAC-03'),'No mezclar facturas de otro cliente en el mismo apartado');
+  assert.match(sectionA,/SUBTOTAL/);
+  assert.match(html,/TOTAL GENERAL DE TODAS LAS CUENTAS/);
 });
