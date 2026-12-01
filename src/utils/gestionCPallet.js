@@ -100,7 +100,7 @@ export function revisarBorradorFactura(borrador){
   if(!String(borrador?.cliente||'').trim())errores.push('Ingresá la razón social del cliente.');
   if(cuit.length!==11)errores.push('Para esta etapa, ingresá un CUIT válido de 11 dígitos.');
   if(!['A','B'].includes(tipo))errores.push('Elegí un tipo de comprobante A o B.');
-  if(!condicion)errores.push('Indicá la condición frente al IVA del receptor.');
+  if(!condicion||condicion.toLowerCase()==='no especificado')errores.push('Indicá la condición frente al IVA del receptor.');
   if(!Number.isInteger(punto)||punto<1||punto>99999)errores.push('Indicá un punto de venta habilitado para web services.');
   if(diaUTC(fecha)===null)errores.push('Ingresá una fecha válida.');
   const items=Array.isArray(borrador?.items)?borrador.items:[];
