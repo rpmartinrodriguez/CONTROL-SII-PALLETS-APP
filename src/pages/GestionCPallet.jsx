@@ -1,9 +1,8 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {auth} from '../firebase';
-import {cuentasCorrientesGestion,hoyGestion,pesosGestion,revisarBorradorFactura} from '../utils/gestionCPallet';
+import {cuentasCorrientesGestion,hoyGestion,pesosGestion,revisarBorradorFactura,crearBorradorDesdeCotizacion} from '../utils/gestionCPallet';
 
 const BORRADOR_KEY='sii_cpallet_factura_borrador_v1';
-const transferenciaKey='sii_cpallet_desde_cotizacion_v1';
 const hoy=hoyGestion();
 const iniciar=()=>({
   cliente:'',cuitReceptor:'',condicionIVA:'',tipo:'B',
@@ -29,7 +28,7 @@ const fechaAR=iso=>{
 };
 const arcaLink='https://www.arca.gob.ar/ws/documentacion/ws-factura-electronica.asp';
 
-export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,onGoIVA,onGoCobros,onOpenAccount}){
+export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,onGoIVA,onGoCobros,onOpenAccount,origenCotizacion,onConsumirCotizacion}){
   const [tab,setTab]=useState('panel');
   const [buscar,setBuscar]=useState('');
   const [cuentaAbierta,setCuentaAbierta]=useState('');
@@ -39,6 +38,16 @@ export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,o
   const [arcaError,setArcaError]=useState('');
   const [loadingArca,setLoadingArca]=useState(false);
   const [cotejo,setCotejo]=useState(false);
+  useEffect(()=>{
+    if(!origenCotizacion)return;
+    try{
+      setBorrador(prev=>crearBorradorDesdeCotizacion(origenCotizacion,prev));
+      setTab('facturacion');
+      setAviso('Datos preparados desde la cotización '+origenCotizacion.numero+
+        '. Revisá CUIT, condición IVA, tipo de factura y punto de venta antes de emitir. Todavía NO se emitió ningún comprobante fiscal.');
+    }catch(error){setAviso(error?.message||'No fue posible preparar la factura.');}
+    onConsumirCotizacion?.();
+  },[origenCotizacion,onConsumirCotizacion]);
   const cartera=useMemo(()=>cuentasCorrientesGestion(collectItems),[collectItems]);
   const revision=useMemo(()=>revisarBorradorFactura(borrador),[borrador]);
   const clientes=useMemo(()=>{
@@ -254,6 +263,11 @@ export default function GestionCPallet({collectItems=[],online=true,onGoQuotes,o
 
         <article className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
           <h2 className="font-black text-lg text-slate-900">Borrador de factura</h2>
+          {borrador.referenciaCotizacion&&<div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-xs text-emerald-900">
+            <strong>Origen: Cotización {borrador.referenciaCotizacion}</strong>
+            {borrador.notaOC&&<p className="mt-1">OC / referencia comercial: {borrador.notaOC}</p>}
+            <p className="mt-1">Los ítems se copiaron como valores comerciales NETOS. Verificá sus impuestos y la condición fiscal; no se generó una factura ARCA.</p>
+          </div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-xs font-bold text-slate-700 sm:col-span-2">Cliente / razón social
               <input className={input+' mt-1'} value={borrador.cliente} onChange={e=>modificar('cliente',e.target.value)} placeholder="Razón social"/>
