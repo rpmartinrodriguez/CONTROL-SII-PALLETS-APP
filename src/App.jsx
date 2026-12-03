@@ -974,14 +974,14 @@ export default function App() {
         if(mode === 'expenses') targetCollection = 'gastos_public_shared';
         
         let productosFactura=[];
-        if(mode==='collect'){
+        if(mode==='collect'&&newItem.subtype==='invoice'){
             try{productosFactura=normalizarProductosComprobante(newItem.productos||[]);}
             catch(error){window.alert(error?.message||'Revisá los productos de la factura.');return;}
         }
         const itemData = { 
             number: newItem.number, amount: parseFloat(newItem.amount), payee: newItem.payee, paidAmount: newItem.paidAmount || 0, 
             subtype: newItem.subtype || 'cheque', category: newItem.category || 'others', status: newItem.status || 'pending', bank: newItem.bank || '',
-            ...(mode==='collect'?{productos:productosFactura}:{})
+            ...(mode==='collect'&&newItem.subtype==='invoice'?{productos:productosFactura}:{})
         };
         
         if (editingId) { 
