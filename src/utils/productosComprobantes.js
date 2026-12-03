@@ -25,7 +25,7 @@ export function normalizarProductosComprobante(items=[]){
     const descripcion=texto(item?.descripcion);
     const qty=decimal(item?.cantidad);
     const price=decimal(item?.precioUnitario);
-    const precioVacio=item?.precioUnitario===''||item?.precioUnitario==null;
+    const precioVacio=item?.precioUnitario==null||texto(item.precioUnitario)==='';
     // Una fila completamente vacía no se guarda.
     if(!descripcion&&precioVacio&&(item?.cantidad===''||item?.cantidad==='1'||item?.cantidad===1||item?.cantidad==null))
       return out;
