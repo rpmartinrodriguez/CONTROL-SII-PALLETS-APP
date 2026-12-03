@@ -34,7 +34,7 @@ const input='block w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-whit
 const label='block text-xs font-bold text-slate-600 mb-1';
 const peso = n => pesosPDF(n);
 const userNotice='La numeración es automática y se consulta en la base compartida. Si otro equipo usa el número antes de guardar, se asigna el siguiente disponible.';
-export default function PresupuestosPDF() {
+export default function PresupuestosPDF({onPrepararFactura,externalSearch}) {
   const [quote,setQuote]=useState(initial);
   const envioEnCurso=useRef(false);
   const [editandoNumero,setEditandoNumero]=useState('');
@@ -55,6 +55,11 @@ export default function PresupuestosPDF() {
   const [historialError,setHistorialError]=useState('');
   const [historialDesdeCache,setHistorialDesdeCache]=useState(false);
   const [busquedaGuardados,setBusquedaGuardados]=useState('');
+  useEffect(()=>{
+    if(!externalSearch?.texto)return;
+    setBusquedaGuardados(String(externalSearch.texto));
+    setMostrarGuardados(true);
+  },[externalSearch?.clave,externalSearch?.texto]);
   const [verificandoNumero,setVerificandoNumero]=useState(false);
   const [resultadoVerificacion,setResultadoVerificacion]=useState('');
   const [mostrarGuardados,setMostrarGuardados]=useState(false);
@@ -636,6 +641,11 @@ export default function PresupuestosPDF() {
                             </>}
                         </div>
                         <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                          {columna.id==='realizados'&&onPrepararFactura&&<button type="button" disabled={!!busy}
+                            onClick={()=>onPrepararFactura(p)}
+                            className="rounded-xl bg-blue-800 text-white px-3 py-2 text-xs font-extrabold hover:bg-blue-900 disabled:opacity-40">
+                            Preparar factura ARCA
+                          </button>}
                           <button type="button" disabled={!!busy} onClick={()=>copiarGuardado(p)} className="sii-pro-button-primary">Copiar</button>
                           <button type="button" disabled={!!busy} onClick={()=>reimprimirGuardado(p)} className="sii-pro-button-secondary">Reimprimir</button>
                           <button type="button" disabled={!!busy} onClick={()=>editarGuardado(p)} className="sii-pro-button-secondary">Editar</button>

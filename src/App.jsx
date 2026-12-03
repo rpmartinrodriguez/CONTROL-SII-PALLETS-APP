@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'rea
 import { onAuthStateChanged, signInAnonymously, signOut } from "firebase/auth";
 import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, setDoc, runTransaction } from "firebase/firestore";
 import { auth, db } from './firebase';
+import {normalizarProductosComprobante} from './utils/productosComprobantes';
 import { getDays, formatMoney, formatDate, getTheme, handleReportAction, getCategoryLabel, getCategoryColor } from './utils/helpers';
 import { 
     IconDownload, IconPrinter, IconBell, IconBellRing, IconSearch, 
@@ -23,6 +24,7 @@ const Caja = lazy(() => import('./pages/Caja'));
 const Movimientos = lazy(() => import('./pages/Movimientos'));
 const Balance = lazy(() => import('./pages/Balance'));
 const Facturacion = lazy(() => import('./pages/Facturacion'));
+const GestionCPallet = lazy(() => import('./pages/GestionCPallet'));
 const PresupuestosPDF = lazy(() => import('./pages/PresupuestosPDF'));
 const TransferenciaFirestore = lazy(() => import('./pages/TransferenciaFirestore'));
 import { conectarBasesOriginales } from './utils/conectarFirebaseOriginales';
@@ -38,7 +40,7 @@ const usuarioAutorizado = user=>Boolean(user && !user.isAnonymous &&
   EMAILS_AUTORIZADOS.includes(String(user.email||'').toLowerCase()));
 
 export default function App() {
-    const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('migracion') === '1' ? 'migration' : 'collect'));
+    const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('migracion') === '1' ? 'migration' : 'gestion'));
     const [sidebarMinimizado,setSidebarMinimizado]=useState(()=>{
         try{return window.localStorage.getItem('sii-sidebar-minimizado-v1')==='true';}
         catch{return false;}
@@ -86,13 +88,17 @@ export default function App() {
         cashType: 'income', 
         bank: '', 
         isRecurring: false, 
-        installments: 2
+        installments: 2,
+        productos: []
     });
     const [newBank, setNewBank] = useState(""); 
     
     const [editingId, setEditingId] = useState(null); 
     const [expandedGroups, setExpandedGroups] = useState({});
     const [searchTerm, setSearchTerm] = useState("");
+    const [cotizacionOrigenFactura,setCotizacionOrigenFactura]=useState(null);
+    const [cotizacionBusquedaExterna,setCotizacionBusquedaExterna]=useState(null);
+    const [pestanaGestionDestino,setPestanaGestionDestino]=useState({tab:'panel',clave:0});
     const [showNotifPanel, setShowNotifPanel] = useState(false);
     const [focoPago, setFocoPago] = useState('');
     const [notifPermission, setNotifPermission] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'default');
@@ -485,7 +491,10 @@ export default function App() {
         
         if (searchTerm) { 
             const lowerSearch = searchTerm.toLowerCase(); 
-            items = items.filter(i => (i.payee && i.payee.toLowerCase().includes(lowerSearch)) || (i.number && i.number.toLowerCase().includes(lowerSearch))); 
+            items = items.filter(i => (i.payee && i.payee.toLowerCase().includes(lowerSearch)) ||
+                (i.number && i.number.toLowerCase().includes(lowerSearch)) ||
+                (mode==='collect'&&Array.isArray(i.productos)&&i.productos.some(p=>
+                    String(p.descripcion||'').toLowerCase().includes(lowerSearch)))); 
         }
         
         if (selectedDateFilter) { 
@@ -964,9 +973,15 @@ export default function App() {
         if(mode === 'wallet') targetCollection = 'cartera_public_shared'; 
         if(mode === 'expenses') targetCollection = 'gastos_public_shared';
         
+        let productosFactura=[];
+        if(mode==='collect'&&newItem.subtype==='invoice'){
+            try{productosFactura=normalizarProductosComprobante(newItem.productos||[]);}
+            catch(error){window.alert(error?.message||'Revisá los productos de la factura.');return;}
+        }
         const itemData = { 
             number: newItem.number, amount: parseFloat(newItem.amount), payee: newItem.payee, paidAmount: newItem.paidAmount || 0, 
-            subtype: newItem.subtype || 'cheque', category: newItem.category || 'others', status: newItem.status || 'pending', bank: newItem.bank || '' 
+            subtype: newItem.subtype || 'cheque', category: newItem.category || 'others', status: newItem.status || 'pending', bank: newItem.bank || '',
+            ...(mode==='collect'&&newItem.subtype==='invoice'?{productos:productosFactura}:{})
         };
         
         if (editingId) { 
@@ -991,7 +1006,7 @@ export default function App() {
                 if(mode==='collect'||mode==='pay')solicitarChequeoPush({kind:mode==='collect'?'cobro':'pago',id:created.id,action:'create'}); 
             }
         }
-        setNewItem({ number: '', issueDate: '', dueDate: '', amount: '', payee: '', paidAmount: 0, subtype: 'cheque', category: 'others', status: 'pending', monthYear: '', cashType: 'income', bank: '', isRecurring: false, installments: 2 });
+        setNewItem({ number: '', issueDate: '', dueDate: '', amount: '', payee: '', paidAmount: 0, subtype: 'cheque', category: 'others', status: 'pending', monthYear: '', cashType: 'income', bank: '', isRecurring: false, installments: 2, productos: [] });
         setEditingId(null); setShowAddForm(false);
         // Cada alta notifica su propio ID. Editar otros datos no genera avisos.
     };
@@ -1026,7 +1041,8 @@ export default function App() {
             monthYear: item.monthYear || '', 
             bank: item.bank || '', 
             isRecurring: false, 
-            installments: 2 
+            installments: 2,
+            productos: Array.isArray(item.productos)?item.productos.map(p=>({...p})):[] 
         });
         setEditingId(item.id); 
         setShowAddForm(true);
@@ -1137,6 +1153,45 @@ export default function App() {
         // Borrar no dispara una lectura global de Cobros/Pagos.
     };
 
+    const abrirCuentaDesdeGestion=(cliente)=>{
+        changeMode('collect');
+        setActiveFilter('all');
+        setSelectedDateFilter(null);
+        setSearchTerm(String(cliente||'').slice(0,120));
+    };
+    const prepararFacturaDesdeCotizacion=(quote)=>{
+        setCotizacionOrigenFactura(quote);
+        changeMode('gestion');
+    };
+    const navegarResultadoGlobal=(resultado)=>{
+        if(!resultado)return;
+        if(resultado.tipo==='cotizacion'||resultado.tipo==='cliente'){
+            setCotizacionBusquedaExterna({texto:resultado.ref||resultado.titulo,clave:Date.now()});
+            changeMode('quotesPDF');
+        }else if(resultado.tipo==='cobro'){
+            changeMode('collect');
+            setActiveFilter('all');
+            setSelectedDateFilter(null);
+            setSearchTerm(resultado.ref||resultado.titulo);
+        }else if(resultado.tipo==='pago'){
+            changeMode('pay');
+            setFocoPago(resultado.ref||resultado.titulo);
+        }
+    };
+    const crearOperacionRapida=(tipo)=>{
+        if(tipo==='quote'){changeMode('quotesPDF');return;}
+        if(tipo==='invoice'){
+            setPestanaGestionDestino(p=>({tab:'facturacion',clave:p.clave+1}));
+            changeMode('gestion');
+            return;
+        }
+        if(tipo==='collect'){changeMode('collect');return;}
+        if(tipo==='pay'){changeMode('pay');return;}
+        if(tipo==='cash'){
+            changeMode('cashbox');
+            setShowAddForm(true);
+        }
+    };
     const changeMode = (newMode) => {
         setMode(newMode);
         setPayTab('pendientes');
@@ -1235,8 +1290,12 @@ export default function App() {
 
     // EL TRUCO 100% PANTALLA COMPLETA: w-full min-h-screen sin límites
     return (
-        <div className={'sii-pro-app w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
-            <ProWorkspace mode={mode} onNavigate={changeMode} onOpenNotification={abrirDesdeNotificacion}
+        <div className={'sii-pro-app cpallet-v3 w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
+            <ProWorkspace mode={mode} onNavigate={id=>{
+                  if(id==='gestion')setPestanaGestionDestino(p=>({tab:'panel',clave:p.clave+1}));
+                  changeMode(id);
+              }} onOpenNotification={abrirDesdeNotificacion}
+              onQuickAction={crearOperacionRapida} onSelectGlobal={navegarResultadoGlobal}
               user={LOGIN_REQUIRED?user:null} onLogout={cerrarSesionSii} online={online}
               collectItems={collectItems} payItems={payItems} pagosAvanzados={pagosAvanzados}
               searchTerm={searchTerm} setSearchTerm={setSearchTerm}
@@ -1273,7 +1332,19 @@ export default function App() {
                     </section>
                 )}
 
-                {mode === 'quotesPDF' && <PresupuestosPDF />}
+                {mode === 'quotesPDF' && <PresupuestosPDF onPrepararFactura={prepararFacturaDesdeCotizacion}
+                    externalSearch={cotizacionBusquedaExterna}/>}
+                {mode === 'gestion' && <GestionCPallet
+                    collectItems={collectItems} pagosAvanzados={pagosAvanzados} online={online}
+                    pestanaDestino={pestanaGestionDestino}
+                    origenCotizacion={cotizacionOrigenFactura}
+                    onConsumirCotizacion={()=>setCotizacionOrigenFactura(null)}
+                    onGoQuotes={()=>changeMode('quotesPDF')}
+                    onGoIVA={()=>changeMode('billing')}
+                    onGoCobros={()=>changeMode('collect')}
+                    onGoPagos={()=>changeMode('pay')}
+                    onOpenAccount={abrirCuentaDesdeGestion}
+                />}
                 {mode === 'migration' && <TransferenciaFirestore rol="destino" exportarOrigenes={conectarBasesOriginales} />}
 
                 {mode === 'billing' && (

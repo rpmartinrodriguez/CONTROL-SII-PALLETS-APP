@@ -6,6 +6,8 @@ import {
 } from '../components/Icons';
 import { formatMoney, formatDate, getCategoryLabel, getCategoryColor } from '../utils/helpers';
 import ResumenCuentasCobros from './ResumenCuentasCobros';
+import ProductosEnComprobante from '../components/ProductosEnComprobante';
+import HistorialProductosCobros from '../components/HistorialProductosCobros';
 import { resumirSaldosCuentasCorrientes, htmlSaldosCuentasCorrientes } from '../utils/saldosCuentasCorrientes';
 import { handleReportAction } from '../utils/helpers';
 
@@ -128,6 +130,13 @@ export default function Movimientos({
                         </div>
                     </div>
                 </div>
+                {mode==='collect'&&Array.isArray(item.productos)&&item.productos.length>0&&
+                  <div className="border-t border-blue-100 bg-blue-50/40 rounded-lg px-3 py-2 text-xs text-slate-700">
+                    <strong className="text-blue-900">Productos facturados:</strong>{' '}
+                    {item.productos.map((producto,i)=><span key={i}>
+                      {i>0?' · ':''}{producto.cantidad||1} × {producto.descripcion}
+                    </span>)}
+                  </div>}
                 {mode === 'collect' && isPaid && <div className="flex justify-end border-t border-slate-100 pt-3">
                     <button type="button" disabled={operandoCobro} onClick={()=>anularCobro(item)}
                         className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-extrabold text-rose-800 hover:bg-rose-100 disabled:opacity-50">
@@ -206,6 +215,7 @@ export default function Movimientos({
                     </button>
                 </div>
                 <ResumenCuentasCobros collectItems={collectItems}/>
+                <HistorialProductosCobros comprobantes={collectItems}/>
             </>}
 
             {/* Total Card */}
@@ -285,7 +295,8 @@ export default function Movimientos({
                             status: 'pending', 
                             isRecurring: false, 
                             installments: 2, 
-                            bank: '' 
+                            bank: '',
+                            productos: []
                         }); 
                         setShowAddForm(!showAddForm); 
                     }} 
@@ -466,6 +477,11 @@ export default function Movimientos({
                                 )}
                             </div>
                         )}
+                        {mode==='collect'&&newItem.subtype==='invoice'&&<ProductosEnComprobante
+                            productos={newItem.productos||[]}
+                            onChange={productos=>setNewItem(prev=>({...prev,productos}))}
+                            comprobantes={collectItems}
+                        />}
                         <button 
                             type="submit" 
                             className={`w-full ${theme.btn} text-white p-3 rounded-lg font-bold mt-2`}
