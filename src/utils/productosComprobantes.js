@@ -49,17 +49,22 @@ const recordDate=item=>String(item.issueDate||item.createdAt||item.dueDate||'').
 export function buscarProductosFacturados(comprobantes=[],busqueda='',max=100){
   const needle=normalizarBusquedaProducto(busqueda);
   if(needle.length<2)return [];
+  // Tolera plural/singular y orden de palabras: «pallets nuevos» encuentra
+  // «Pallet nuevo», sin obligar a recordar una descripción idéntica.
+  const tokens=v=>normalizarBusquedaProducto(v).split(/[^a-z0-9]+/)
+    .filter(Boolean).map(t=>t.length>4&&t.endsWith('s')?t.slice(0,-1):t);
+  const queryTokens=tokens(busqueda);
   const resultados=[];
   for(const factura of comprobantes){
     if(!factura||factura.subtype&&factura.subtype!=='invoice')continue;
     const lineas=Array.isArray(factura.productos)?factura.productos:[];
     for(const producto of lineas){
       if(!producto?.descripcion)continue;
-      const textoBusca=normalizarBusquedaProducto([
-        producto.descripcion,factura.payee,factura.number
-      ].join(' '));
+      const palabrasRegistro=tokens([producto.descripcion,factura.payee,factura.number].join(' '));
       const normalizedNumber=String(factura.number||'').replace(/[^0-9a-z]/gi,'').toLowerCase();
-      if(!textoBusca.includes(needle)&&!normalizedNumber.includes(needle.replace(/[^0-9a-z]/g,'')))continue;
+      const matchWords=queryTokens.every(t=>palabrasRegistro.some(w=>w.includes(t)));
+      const matchNumber=needle.replace(/[^0-9a-z]/g,'');
+      if(!matchWords&&!(matchNumber.length>=3&&normalizedNumber.includes(matchNumber)))continue;
       resultados.push({
         id:String(factura.id||factura.number||''),
         factura:String(factura.number||'Sin número'),
