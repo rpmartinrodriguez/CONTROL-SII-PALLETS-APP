@@ -477,7 +477,7 @@ export default function Movimientos({
                                 )}
                             </div>
                         )}
-                        {mode==='collect'&&<ProductosEnComprobante
+                        {mode==='collect'&&newItem.subtype==='invoice'&&<ProductosEnComprobante
                             productos={newItem.productos||[]}
                             onChange={productos=>setNewItem(prev=>({...prev,productos}))}
                             comprobantes={collectItems}
