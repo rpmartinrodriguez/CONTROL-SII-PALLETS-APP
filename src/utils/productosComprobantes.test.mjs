@@ -73,10 +73,10 @@ test('persistencia y buscador solo están en Cobros; Cotizaciones conserva su fo
   const app=readFileSync(new URL('../App.jsx',import.meta.url),'utf8');
   const movimientos=readFileSync(new URL('../pages/Movimientos.jsx',import.meta.url),'utf8');
   const search=readFileSync(new URL('../components/HistorialProductosCobros.jsx',import.meta.url),'utf8');
-  assert.match(app,/mode==='collect'\?\{productos:productosFactura\}/);
+  assert.match(app,/mode==='collect'&&newItem\.subtype==='invoice'\?\{productos:productosFactura\}/);
   assert.match(app,/normalizarProductosComprobante\(newItem\.productos\|\|\[\]\)/);
   assert.match(app,/productos: Array\.isArray\(item\.productos\)/);
-  assert.match(movimientos,/mode==='collect'&&<ProductosEnComprobante/);
+  assert.match(movimientos,/mode==='collect'&&newItem\.subtype==='invoice'&&<ProductosEnComprobante/);
   assert.match(movimientos,/<HistorialProductosCobros comprobantes=\{collectItems\}\/>/);
   assert.match(search,/buscarProductosFacturados\(comprobantes,busqueda\)/);
   assert.doesNotMatch(search,/getDocs\(|onSnapshot\(/);
