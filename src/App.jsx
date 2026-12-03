@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'rea
 import { onAuthStateChanged, signInAnonymously, signOut } from "firebase/auth";
 import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, setDoc, runTransaction } from "firebase/firestore";
 import { auth, db } from './firebase';
+import {normalizarProductosComprobante} from './utils/productosComprobantes';
 import { getDays, formatMoney, formatDate, getTheme, handleReportAction, getCategoryLabel, getCategoryColor } from './utils/helpers';
 import { 
     IconDownload, IconPrinter, IconBell, IconBellRing, IconSearch, 
@@ -87,7 +88,8 @@ export default function App() {
         cashType: 'income', 
         bank: '', 
         isRecurring: false, 
-        installments: 2
+        installments: 2,
+        productos: []
     });
     const [newBank, setNewBank] = useState(""); 
     
@@ -489,7 +491,10 @@ export default function App() {
         
         if (searchTerm) { 
             const lowerSearch = searchTerm.toLowerCase(); 
-            items = items.filter(i => (i.payee && i.payee.toLowerCase().includes(lowerSearch)) || (i.number && i.number.toLowerCase().includes(lowerSearch))); 
+            items = items.filter(i => (i.payee && i.payee.toLowerCase().includes(lowerSearch)) ||
+                (i.number && i.number.toLowerCase().includes(lowerSearch)) ||
+                (mode==='collect'&&Array.isArray(i.productos)&&i.productos.some(p=>
+                    String(p.descripcion||'').toLowerCase().includes(lowerSearch)))); 
         }
         
         if (selectedDateFilter) { 
@@ -968,9 +973,15 @@ export default function App() {
         if(mode === 'wallet') targetCollection = 'cartera_public_shared'; 
         if(mode === 'expenses') targetCollection = 'gastos_public_shared';
         
+        let productosFactura=[];
+        if(mode==='collect'){
+            try{productosFactura=normalizarProductosComprobante(newItem.productos||[]);}
+            catch(error){window.alert(error?.message||'Revisá los productos de la factura.');return;}
+        }
         const itemData = { 
             number: newItem.number, amount: parseFloat(newItem.amount), payee: newItem.payee, paidAmount: newItem.paidAmount || 0, 
-            subtype: newItem.subtype || 'cheque', category: newItem.category || 'others', status: newItem.status || 'pending', bank: newItem.bank || '' 
+            subtype: newItem.subtype || 'cheque', category: newItem.category || 'others', status: newItem.status || 'pending', bank: newItem.bank || '',
+            ...(mode==='collect'?{productos:productosFactura}:{})
         };
         
         if (editingId) { 
@@ -995,7 +1006,7 @@ export default function App() {
                 if(mode==='collect'||mode==='pay')solicitarChequeoPush({kind:mode==='collect'?'cobro':'pago',id:created.id,action:'create'}); 
             }
         }
-        setNewItem({ number: '', issueDate: '', dueDate: '', amount: '', payee: '', paidAmount: 0, subtype: 'cheque', category: 'others', status: 'pending', monthYear: '', cashType: 'income', bank: '', isRecurring: false, installments: 2 });
+        setNewItem({ number: '', issueDate: '', dueDate: '', amount: '', payee: '', paidAmount: 0, subtype: 'cheque', category: 'others', status: 'pending', monthYear: '', cashType: 'income', bank: '', isRecurring: false, installments: 2, productos: [] });
         setEditingId(null); setShowAddForm(false);
         // Cada alta notifica su propio ID. Editar otros datos no genera avisos.
     };
@@ -1030,7 +1041,8 @@ export default function App() {
             monthYear: item.monthYear || '', 
             bank: item.bank || '', 
             isRecurring: false, 
-            installments: 2 
+            installments: 2,
+            productos: Array.isArray(item.productos)?item.productos.map(p=>({...p})):[] 
         });
         setEditingId(item.id); 
         setShowAddForm(true);
