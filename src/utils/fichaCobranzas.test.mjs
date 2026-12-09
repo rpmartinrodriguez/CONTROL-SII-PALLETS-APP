@@ -106,3 +106,24 @@ test('la ficha lateral reutiliza acciones existentes y no escribe a Firestore',(
   assert.match(css,/Cobranzas 360°/);
   for(const f of [mov,drawer])assert.doesNotMatch(f,/addDoc\(|setDoc\(|updateDoc\(|deleteDoc\(|runTransaction\(/);
 });
+
+test('separación de cobros vigentes, anulaciones y correcciones de medio',()=>{
+  const invoice={...facturas[0],
+    historialAnulacionesCobro:[{fecha:'2026-11-30T11:00:00.000Z',importeAnulado:300,
+      pagos:[{date:'2026-11-25',amount:300,method:'cash'}]}],
+    historialCorreccionesCobro:[{fecha:'2026-12-02T10:00:00.000Z',importe:2000,
+      antes:{method:'cash'},despues:{method:'transfer'}}]};
+  const ficha=crearFichaClienteCobros([invoice],'DOMVIL SA',hoy);
+  const doc=ficha.documentos[0];
+  assert.equal(doc.detalle.length,1,'Solo se muestran los pagos vigentes');
+  assert.equal(doc.auditoria.anulaciones.length,1);
+  assert.equal(doc.auditoria.anulaciones[0].importeCentavos,30000);
+  assert.equal(doc.auditoria.anulaciones[0].pagos,1);
+  assert.equal(doc.auditoria.correcciones.length,1);
+  assert.equal(doc.auditoria.correcciones[0].medioAnterior,'Efectivo');
+  assert.equal(doc.auditoria.correcciones[0].medioNuevo,'Transferencia');
+  assert.equal(doc.auditoria.correcciones[0].importeCentavos,200000);
+  const ui=readFileSync(new URL('../components/FichaCobranzas360.jsx',import.meta.url),'utf8');
+  assert.match(ui,/d\.auditoria\.anulaciones\.map/);
+  assert.match(ui,/d\.auditoria\.correcciones\.map/);
+});
