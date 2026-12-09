@@ -13,6 +13,7 @@ const principales = [
 const otros = [
   { id: 'billing', nombre: 'Facturación', Icono: IconFileText },
   { id: 'quotesPDF', nombre: 'Cotizaciones', Icono: IconFileText },
+  { id: 'remitos', nombre: 'Remitos', Icono: IconFileText },
   { id: 'wallet', nombre: 'Cartera', Icono: IconFolder },
   { id: 'pallets', nombre: 'Pallets', Icono: IconLayers },
   { id: 'migration', nombre: 'Migración / respaldo', Icono: IconDownload }
