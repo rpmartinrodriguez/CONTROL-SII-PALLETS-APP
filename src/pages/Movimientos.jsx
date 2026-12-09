@@ -1,25 +1,48 @@
 // Archivo: src/pages/Movimientos.jsx
-import React, { useState } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { 
     IconWallet, IconPrinter, IconDownload, IconPlus, IconCheck, IconEye, 
-    IconMessage, IconPencil, IconTrash, IconChevronDown, IconUserGroup, IconChevronLeft, IconBank, IconFileText, IconCalendar 
+    IconMessage, IconPencil, IconTrash, IconChevronDown, IconUserGroup, IconChevronLeft, IconBank, IconFileText, IconCalendar, IconEye 
 } from '../components/Icons';
 import { formatMoney, formatDate, getCategoryLabel, getCategoryColor } from '../utils/helpers';
 import ResumenCuentasCobros from './ResumenCuentasCobros';
 import { resumirSaldosCuentasCorrientes, htmlSaldosCuentasCorrientes } from '../utils/saldosCuentasCorrientes';
 import { handleReportAction } from '../utils/helpers';
 import { resumirVencimientosCliente } from '../utils/presentacionCobranzas';
+import {crearFichaClienteCobros,filtrarClientesCobros,VISTAS_COBRANZAS,VISTA_COBRANZAS_KEY} from '../utils/fichaCobranzas';
+import FichaCobranzas360 from '../components/FichaCobranzas360';
 
 export default function Movimientos({
     mode, theme, payTab, setPayTab, totalRealizados, balanceData, dashboardData, activeFilter, setActiveFilter,
     triggerMainReport, showAddForm, setShowAddForm, setEditingId, editingId, newItem, setNewItem, handleAdd, banks,
     uniqueClients, getDays, markFullPayment, markPartialPayment, setHistoryModal, anularCobro, operandoCobro, avisoCobro, deleteItem, handleEdit,
     groupedView, expandedGroups, setExpandedGroups, triggerClientReport, selectedDateFilter, setSelectedDateFilter,
-    newBank, setNewBank, addBank, deleteBank, collectItems = []
+    newBank, setNewBank, addBank, deleteBank, collectItems = [],online=true
 }) {
     // Nuevo estado local para controlar qué cliente tiene su "Historial de Pagadas" abierto
     const [expandedHistory, setExpandedHistory] = useState({});
     const [abrirInformeCuentas, setAbrirInformeCuentas] = useState(0);
+    const [fichaAbierta,setFichaAbierta]=useState(null);
+    // Solo la preferencia visual se almacena en este navegador. No contiene
+    // información financiera y no cambia filtros ni registros de Firebase.
+    const [vistaClientes,setVistaClientes]=useState(()=>{
+        try{
+            const previa=localStorage.getItem(VISTA_COBRANZAS_KEY);
+            return VISTAS_COBRANZAS.some(v=>v.id===previa)?previa:'todas';
+        }catch{return 'todas';}
+    });
+    useEffect(()=>{
+        try{localStorage.setItem(VISTA_COBRANZAS_KEY,vistaClientes);}catch{}
+    },[vistaClientes]);
+    const vistaAgrupada=useMemo(()=>{
+        if(mode!=='collect'||groupedView?.type!=='client-grouped')return groupedView;
+        return {...groupedView,data:filtrarClientesCobros(groupedView.data,collectItems,vistaClientes)};
+    },[mode,groupedView,collectItems,vistaClientes]);
+    const fichaActual=useMemo(()=>
+        mode==='collect'&&fichaAbierta?
+          crearFichaClienteCobros(collectItems,fichaAbierta):null,
+        [mode,collectItems,fichaAbierta]);
+    const cerrarFicha=useCallback(()=>setFichaAbierta(null),[]);
     const alternarNuevoRegistro=()=>{
         setEditingId(null);
         setNewItem({
@@ -496,6 +519,18 @@ export default function Movimientos({
             {/* LIST (COBROS, PAGOS, CARTERA, GASTOS) */}
             {payTab !== 'bancos' && (
             <div className={mode==='collect'?'sii-cobros-lista space-y-3':'space-y-3'}>
+                {mode==='collect'&&groupedView?.type==='client-grouped'&&
+                  <div className="sii-c360-filters" role="group" aria-label="Vistas de cuentas corrientes">
+                    <div className="sii-c360-filters-heading">
+                      <strong>Vista de clientes</strong>
+                      <small>Se recuerda tu elección en este dispositivo</small>
+                    </div>
+                    <div className="sii-c360-filter-buttons">
+                      {VISTAS_COBRANZAS.map(v=><button key={v.id} type="button"
+                        aria-pressed={vistaClientes===v.id} onClick={()=>setVistaClientes(v.id)}
+                        className={vistaClientes===v.id?'is-active':''}>{v.nombre}</button>)}
+                    </div>
+                  </div>}
                 {selectedDateFilter && (
                     <div className="mb-4 flex justify-between items-center bg-violet-50 p-3 rounded-lg border border-violet-100 mt-4">
                         <span className="text-sm text-violet-800 font-bold flex items-center gap-2">
@@ -510,11 +545,11 @@ export default function Movimientos({
                     </div>
                 )}
 
-                {groupedView && (groupedView.type === 'flat' ? groupedView.data.map(item => renderMovementCard(item)) : groupedView.data.map((group, idx) => {
+                {vistaAgrupada && (vistaAgrupada.type === 'flat' ? vistaAgrupada.data.map(item => renderMovementCard(item)) : vistaAgrupada.data.map((group, idx) => {
                     const isClientGroup = groupedView.type === 'client-grouped';
                     const resumenCliente=isClientGroup?resumirVencimientosCliente(group.items,getDays):null;
                     return (
-                    <div key={idx} className={'sii-client-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-3 '+(isClientGroup?'sii-cobros-cliente':'')}>
+                    <div key={isClientGroup?group.key:idx} className={'sii-client-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-3 '+(isClientGroup?'sii-cobros-cliente':'')}>
                         <div className="sii-client-card-layout">
                             <button type="button"
                                 aria-expanded={Boolean(expandedGroups[group.key])}
@@ -556,6 +591,11 @@ export default function Movimientos({
                                 </div>
                                 <div className="sii-client-card-controls" role="group" aria-label={'Acciones de '+String(group.label||'grupo')}>
                                     {isClientGroup&&<>
+                                        <button type="button" onClick={()=>setFichaAbierta(group.key)}
+                                            className="sii-client-card-icon sii-c360-open"
+                                            aria-label={'Abrir ficha 360° de '+group.label} title="Ficha 360° de cliente">
+                                            <IconEye className="w-5 h-5"/>
+                                        </button>
                                         <button type="button" onClick={()=>triggerClientReport(group,'print')}
                                             className="sii-client-card-icon" aria-label={'Imprimir estado de '+group.label} title="Imprimir estado">
                                             <IconPrinter className="w-5 h-5"/>
@@ -634,8 +674,15 @@ export default function Movimientos({
                 );
                 })
                 )}
-                {(!groupedView || groupedView.data.length === 0) && (
-                    <div className="text-center py-10 text-gray-400 italic">No hay registros.</div>
+                {(!vistaAgrupada || vistaAgrupada.data.length === 0) && (
+                    <div className="text-center py-10 text-gray-500 bg-white border border-slate-200 rounded-xl">
+                      {mode==='collect'&&vistaClientes!=='todas'?
+                        'No hay clientes que coincidan con esta vista y los filtros activos.':
+                        'No hay registros.'}
+                      {mode==='collect'&&vistaClientes!=='todas'&&
+                        <button type="button" className="ml-2 font-bold text-blue-700 hover:underline"
+                          onClick={()=>setVistaClientes('todas')}>Ver todos</button>}
+                    </div>
                 )}
                 {selectedDateFilter && (
                     <button 
@@ -648,6 +695,19 @@ export default function Movimientos({
             </div>
             )}
 
+            {mode==='collect'&&fichaActual&&<FichaCobranzas360
+                ficha={fichaActual} onClose={cerrarFicha}
+                online={online} operandoCobro={operandoCobro}
+                onReport={tipo=>triggerClientReport({
+                    key:fichaActual.key,label:fichaActual.nombre,
+                    items:fichaActual.documentos.map(d=>d.item),
+                    total:fichaActual.saldoCentavos/100
+                },tipo)}
+                onMarkFull={markFullPayment}
+                onMarkPartial={markPartialPayment}
+                onHistory={item=>setHistoryModal({isOpen:true,item})}
+                onEdit={handleEdit} onAnular={anularCobro}
+            />}
             {/* MODO PAGOS: BANCOS (Gestión de Bancos) */}
             {mode === 'pay' && payTab === 'bancos' && (
                 <div className="p-4 pt-0 animate-fade-in">
