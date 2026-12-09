@@ -90,15 +90,18 @@ export default function ProWorkspace({
         {AREAS_GESTION.map(area=>{
           const abierto=menuAbierto===area.id;
           const activo=actual.id===area.id;
+          // Con un menú abierto, la línea azul señala el desplegable
+          // que estás explorando; al cerrarlo vuelve a la sección actual.
+          const resaltado=menuAbierto?abierto:activo;
           return <div key={area.id} className="sii-erp-nav-item">
             <button type="button" aria-haspopup="menu" aria-expanded={abierto}
-              aria-current={activo?'page':undefined}
-              className={'sii-erp-area-button '+(activo?'is-active':'')}
+              aria-current={activo&&!menuAbierto?'page':undefined}
+              className={'sii-erp-area-button '+(resaltado?'is-active ':'')+(abierto?'is-open':'')}
               onClick={()=>{setMenuAbierto(abierto?'':area.id);setRapidos(false);}}>
               {area.titulo}<IconChevronDown className={'w-3.5 h-3.5 '+(abierto?'sii-erp-rotated':'')}/>
             </button>
-            {abierto&&<div role="menu" className="sii-erp-floating-menu sii-erp-area-menu">
-              <div className="sii-erp-menu-head"><strong>{area.titulo}</strong><small>{area.descripcion}</small></div>
+            {abierto&&<div role="menu" aria-label={'Opciones de '+area.titulo}
+              className="sii-erp-floating-menu sii-erp-area-menu">
               {area.items.map(item=><button type="button" role="menuitem" key={item.id}
                 onClick={()=>navegar(item.id)} className={mode===item.id?'is-selected':''}>
                 <strong>{item.titulo}</strong><small>{item.descripcion}</small>
