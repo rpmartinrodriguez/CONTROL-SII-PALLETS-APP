@@ -2,7 +2,7 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { 
     IconWallet, IconPrinter, IconDownload, IconPlus, IconCheck, IconEye, 
-    IconMessage, IconPencil, IconTrash, IconChevronDown, IconUserGroup, IconChevronLeft, IconBank, IconFileText, IconCalendar, IconEye 
+    IconMessage, IconPencil, IconTrash, IconChevronDown, IconUserGroup, IconChevronLeft, IconBank, IconFileText, IconCalendar 
 } from '../components/Icons';
 import { formatMoney, formatDate, getCategoryLabel, getCategoryColor } from '../utils/helpers';
 import ResumenCuentasCobros from './ResumenCuentasCobros';
