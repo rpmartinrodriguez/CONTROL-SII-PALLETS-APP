@@ -34,7 +34,7 @@ const input='block w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-whit
 const label='block text-xs font-bold text-slate-600 mb-1';
 const peso = n => pesosPDF(n);
 const userNotice='La numeración es automática y se consulta en la base compartida. Si otro equipo usa el número antes de guardar, se asigna el siguiente disponible.';
-export default function PresupuestosPDF() {
+export default function PresupuestosPDF({externalSearch}) {
   const [quote,setQuote]=useState(initial);
   const envioEnCurso=useRef(false);
   const [editandoNumero,setEditandoNumero]=useState('');
@@ -58,6 +58,13 @@ export default function PresupuestosPDF() {
   const [verificandoNumero,setVerificandoNumero]=useState(false);
   const [resultadoVerificacion,setResultadoVerificacion]=useState('');
   const [mostrarGuardados,setMostrarGuardados]=useState(false);
+  // El buscador global abre la lista existente y aplica la búsqueda local,
+  // sin crear cotizaciones ni duplicar consultas.
+  useEffect(()=>{
+    if(!externalSearch?.texto)return;
+    setBusquedaGuardados(String(externalSearch.texto));
+    setMostrarGuardados(true);
+  },[externalSearch?.version,externalSearch?.texto]);
   const [clienteGuardadoAbierto,setClienteGuardadoAbierto]=useState('');
   const [vistaGuardados,setVistaGuardados]=useState('pendientes');
   const [gestionModal,setGestionModal]=useState(null);
