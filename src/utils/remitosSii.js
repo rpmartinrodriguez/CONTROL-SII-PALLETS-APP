@@ -42,7 +42,7 @@ export function validarRemito(input,{enBlanco=false}={}){
     if(!trim(remito.cliente.razonSocial))throw Error('Seleccioná un cliente o completá su razón social.');
   }
   const origenItems=Array.isArray(remito.items)?remito.items:[];
-  if(origenItems.length>REMITO_MAX_ITEMS)
+  if(!enBlanco&&origenItems.length>REMITO_MAX_ITEMS)
     throw Error('Para mantener cada remito en tres hojas, el máximo es de '+REMITO_MAX_ITEMS+' renglones.');
   const items=origenItems.filter(i=>!enBlanco&&(trim(i?.descripcion)||trim(i?.codigo)||trim(i?.auxiliar))).map((item,i)=>{
     const cantidad=numeroNatural(item.cantidad);
@@ -58,7 +58,7 @@ export function validarRemito(input,{enBlanco=false}={}){
     };
   });
   if(!enBlanco&&!items.length)throw Error('Agregá al menos un producto al remito.');
-  if(trim(remito.nota).length>650)throw Error('Las notas admiten hasta 650 caracteres.');
+  if(!enBlanco&&trim(remito.nota).length>650)throw Error('Las notas admiten hasta 650 caracteres.');
   return {
     numero:enBlanco?'':trim(remito.numero),
     fecha:enBlanco?'':remito.fecha,
