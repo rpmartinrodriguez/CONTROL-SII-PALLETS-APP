@@ -1386,6 +1386,7 @@ export default function App() {
                         setExpandedGroups={setExpandedGroups}
                         triggerClientReport={triggerClientReport}
                         collectItems={collectItems}
+                        online={online}
                         selectedDateFilter={selectedDateFilter}
                         setSelectedDateFilter={setSelectedDateFilter}
                         newBank={newBank}
