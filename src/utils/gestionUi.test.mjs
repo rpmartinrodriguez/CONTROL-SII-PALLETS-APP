@@ -66,3 +66,39 @@ test('el buscador carga datos comerciales solamente cuando se abre',()=>{
   assert.match(search,/getDocs\(query\(collection\(db,'clientes_presupuestos_sii'\),limit\(250\)\)\)/);
   assert.doesNotMatch(search,/addDoc\(|updateDoc\(|setDoc\(|deleteDoc\(/);
 });
+
+test('orden de menú y subrayado del desplegable corresponden con la selección abierta',()=>{
+  const nav=read('../utils/navegacionGestion.js');
+  const top=read('../components/ProWorkspace.jsx');
+  const css=read('../index.css');
+  assert.deepEqual(AREAS_GESTION.slice(0,3).map(a=>a.titulo),
+    ['Inicio','Finanzas','Comercial']);
+  assert.ok(nav.indexOf("id:'finanzas'")<nav.indexOf("id:'comercial'"));
+  assert.match(top,/const resaltado=menuAbierto\?abierto:activo/);
+  assert.match(top,/resaltado\?'is-active '/);
+  assert.match(top,/abierto\?'is-open'/);
+  assert.doesNotMatch(top,/sii-erp-menu-head/,'El desplegable no debe repetir el título del área');
+  assert.match(top,/aria-label=\{'Opciones de '\+area\.titulo\}/);
+  assert.match(css,/\.sii-erp-area-button\.is-open/);
+});
+
+test('contraste de carga consistente en Cobros Cotizaciones Remitos Caja y Pagos',()=>{
+  const css=read('../index.css');
+  const pagos=read('../../public/pagos.html');
+  const forms=[
+    '../pages/Movimientos.jsx',
+    '../pages/PresupuestosPDF.jsx',
+    '../pages/Remitos.jsx',
+    '../pages/Caja.jsx',
+    '../pages/Pallets.jsx'
+  ].map(read);
+  assert.ok(forms.every(s=>s.includes('<input')));
+  assert.match(css,/UX refinamiento 3\.1/);
+  assert.match(css,/background-color:#f5f9ff !important/);
+  assert.match(css,/border:1\.5px solid #9dacbf !important/);
+  assert.match(css,/\.sii-presupuesto-precio-alerta/);
+  assert.match(css,/@media print\{/);
+  assert.match(pagos,/SII UX 3\.1/);
+  assert.match(pagos,/\.form-group label/);
+  assert.match(pagos,/\.modal-content\{/);
+});
