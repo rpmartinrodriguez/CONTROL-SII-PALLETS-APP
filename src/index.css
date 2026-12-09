@@ -385,3 +385,257 @@ button.sii-finance-collect:hover,button.sii-finance-small:hover {
   .sii-print-toolbar { padding-top:calc(9px + env(safe-area-inset-top)); }
   .sii-print-mobile-sheet {padding:12px 8px; }
 }
+
+
+/* =====================================================================
+   SII PALLETS / Gestión 3.0 — rama de pruebas.
+   Navegación superior por áreas; no modifica hojas PDF ni lógica financiera.
+   ===================================================================== */
+.sii-erp-shell {
+  --sii-ink:#172a42;
+  --sii-blue:#2563a6;
+  --sii-blue-deep:#15467f;
+  --sii-muted:#61748a;
+  --sii-border:#dfe6ee;
+  --sii-bg:#f3f6fa;
+  background:#f3f6fa;
+  color:#172a42;
+  font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.sii-erp-shell .sii-pro-sidebar{display:none!important}
+.sii-erp-shell .sii-pro-main{
+  margin:0 auto!important;max-width:1640px!important;
+  padding:18px clamp(12px,2.1vw,30px) 36px!important;
+}
+.sii-erp-shell .sii-pro-hero,.sii-erp-shell .sii-pro-search{
+  margin-left:clamp(12px,2.1vw,30px)!important;
+  margin-right:clamp(12px,2.1vw,30px)!important;
+}
+.sii-erp-shell .sii-pro-main .rounded-2xl{border-radius:16px}
+.sii-erp-shell .sii-pro-main .shadow-xl{box-shadow:0 8px 24px rgba(27,52,84,.06)}
+.sii-erp-shell :is(input,select,textarea):focus-visible{
+  outline:2px solid #96beea;outline-offset:1px
+}
+.sii-erp-top{
+  position:sticky;top:0;z-index:48;background:#fff;
+  box-shadow:0 3px 15px rgba(16,40,72,.045);
+}
+.sii-erp-header{
+  display:flex;align-items:center;gap:clamp(14px,2vw,28px);
+  min-height:71px;padding:10px clamp(12px,2.1vw,32px);
+  background:#172a42;color:#fff
+}
+.sii-erp-brand{display:flex;align-items:center;text-align:left;gap:11px;flex-shrink:0;min-width:0}
+.sii-erp-brand img{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:11px;padding:4px}
+.sii-erp-brand strong{display:block;font-size:14px;font-weight:900;line-height:1.25;letter-spacing:.02em}
+.sii-erp-brand small{display:block;font-size:9px;color:#b7cce2;letter-spacing:.12em;font-weight:800;margin-top:3px}
+.sii-erp-head-current{min-width:0;display:flex;flex-direction:column;gap:2px;border-left:1px solid #496078;padding-left:19px}
+.sii-erp-head-current small{color:#bad1e6;font-weight:700;font-size:10px}
+.sii-erp-head-current strong{font-size:14px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sii-erp-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;min-width:0}
+.sii-erp-head-actions :is(button,.sii-pro-iconbtn){flex-shrink:0}
+.sii-erp-search-trigger{
+  border:1px solid #496584;border-radius:10px;display:flex;align-items:center;gap:8px;
+  background:#253e5b;color:#eff6fd;padding:9px 11px;min-height:40px;font-size:12px;font-weight:800
+}
+.sii-erp-search-trigger:hover{background:#2d507b}
+.sii-erp-search-trigger kbd{font-size:10px;padding:2px 5px;color:#c6daf0;border:1px solid #6b8198;border-radius:5px;font-family:inherit}
+.sii-erp-create{display:flex;align-items:center;gap:6px;justify-content:center;background:#2e73bf;color:white;
+  min-height:40px;padding:9px 13px;border-radius:10px;font-size:12px;font-weight:900}
+.sii-erp-create:hover{background:#3683d5}
+.sii-erp-head-actions .sii-pro-iconbtn{background:#2b405b;color:white;width:40px;height:40px;border-radius:10px}
+.sii-erp-quiet,.sii-erp-logout{border-radius:10px;background:#29435e;color:#e3effc;min-height:39px;padding:9px 12px;font-size:11px;font-weight:800}
+.sii-erp-quiet:hover,.sii-erp-logout:hover{background:#345877}
+.sii-erp-connection{display:inline-flex;align-items:center;gap:7px;font-size:10px;color:#d8e9fa;font-weight:750;white-space:nowrap}
+.sii-erp-connection span{width:7px;height:7px;border-radius:50%;background:#50d1a5}
+.sii-erp-connection-offline span{background:#fca34d}
+.sii-erp-action-wrap,.sii-erp-nav-item{position:relative}
+.sii-erp-nav{
+  display:flex;align-items:stretch;gap:6px;padding:0 clamp(12px,2.1vw,32px);
+  border-bottom:1px solid #e0e7ef;background:#fff
+}
+.sii-erp-area-button{
+  display:flex;align-items:center;gap:6px;padding:12px 15px 10px;
+  border-bottom:3px solid transparent;min-height:46px;
+  font-size:13px;font-weight:850;color:#5d718a;white-space:nowrap
+}
+.sii-erp-area-button:hover{color:#154e89;background:#f4f8fd}
+.sii-erp-area-button.is-active{color:#164f88;border-bottom-color:#2e70ba}
+.sii-erp-rotated{transform:rotate(180deg)}
+.sii-erp-floating-menu{
+  position:absolute;z-index:85;top:calc(100% + 7px);right:0;
+  width:min(345px,calc(100vw - 24px));padding:8px;background:white;color:#172a42;
+  border:1px solid #dde6f0;border-radius:14px;box-shadow:0 20px 60px rgba(11,31,56,.19)
+}
+.sii-erp-area-menu{left:0;right:auto;width:310px}
+.sii-erp-floating-menu button{
+  display:block;width:100%;padding:11px 13px;text-align:left;border-radius:9px
+}
+.sii-erp-floating-menu button:hover,.sii-erp-floating-menu button:focus-visible{background:#edf5ff}
+.sii-erp-floating-menu button.is-selected{background:#eaf2fe;color:#154e89}
+.sii-erp-floating-menu button strong{display:block;font-size:12px;font-weight:850}
+.sii-erp-floating-menu button small{display:block;margin-top:3px;color:#687c90;font-size:11px}
+.sii-erp-menu-head{padding:9px 13px;border-bottom:1px solid #e9eef5;margin-bottom:4px}
+.sii-erp-menu-head strong{display:block;font-weight:900;font-size:14px}
+.sii-erp-menu-head small{color:#697a91;font-size:11px}
+.sii-erp-create-menu p{font-size:10px;letter-spacing:.12em;font-weight:900;color:#728399;padding:9px 12px 6px}
+.sii-erp-context-nav{
+  display:flex;align-items:center;gap:11px;padding:7px clamp(12px,2.1vw,32px);
+  background:#f7f9fc;min-height:45px;border-bottom:1px solid #e0e7ef
+}
+.sii-erp-context-label{font-size:10px;font-weight:900;letter-spacing:.11em;color:#60778e;text-transform:uppercase;white-space:nowrap}
+.sii-erp-context-nav>div{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+.sii-erp-context-nav>div::-webkit-scrollbar{display:none}
+.sii-erp-context-nav button{font-size:11px;font-weight:800;color:#61748a;border-radius:8px;padding:7px 11px;white-space:nowrap}
+.sii-erp-context-nav button:hover{background:#e9f0f8}
+.sii-erp-context-nav button.is-active{background:#e1edfb;color:#175b9e}
+.sii-erp-context-caption{margin-left:auto;color:#8b99a9;font-size:10px;white-space:nowrap}
+.sii-erp-finance-line{
+  display:flex;flex-wrap:wrap;align-items:center;gap:14px;
+  margin:13px clamp(12px,2.1vw,30px) 11px;padding:12px 15px;
+  background:#fff;border:1px solid #e1e8f1;border-radius:12px;
+  box-shadow:0 3px 12px rgba(17,50,86,.04)
+}
+.sii-erp-finance-line>span{display:flex;align-items:center;gap:8px;font-size:11px;color:#65748b;font-weight:750}
+.sii-erp-finance-line>span strong{font-size:14px;color:#172a42}
+.sii-erp-finance-line button{margin-left:auto;color:#205e9e;font-size:11px;font-weight:850;display:flex;align-items:center;gap:4px}
+.sii-erp-local-search{margin-top:0!important;border-radius:12px;padding:10px 14px;box-shadow:none}
+.sii-erp-local-label{font-size:9px;color:#9caec0;letter-spacing:.08em;font-weight:850;white-space:nowrap}
+
+/* Búsqueda transversal: se monta solo al solicitarla. */
+.sii-erp-search-backdrop{
+  position:fixed;inset:0;z-index:160;background:rgba(11,25,44,.6);
+  padding:clamp(24px,11vh,110px) 14px 14px;
+  display:flex;align-items:flex-start;justify-content:center;overflow:auto;backdrop-filter:blur(2px)
+}
+.sii-erp-search-panel{
+  background:white;color:#172a42;border:1px solid #dce5ef;border-radius:17px;
+  box-shadow:0 26px 75px rgba(7,24,47,.27);width:min(660px,100%);overflow:hidden
+}
+.sii-erp-search-input-row{display:flex;align-items:center;gap:12px;border-bottom:1px solid #e2e8f0;padding:16px}
+.sii-erp-search-input-row input{flex:1;min-width:0;outline:none;font-size:16px;background:transparent;color:#172a42}
+.sii-erp-search-input-row button{padding:6px;border-radius:7px}
+.sii-erp-search-input-row button:hover{background:#eff3f8}
+.sii-erp-search-results{max-height:min(62vh,540px);overflow:auto;padding:9px}
+.sii-erp-search-hit{display:flex;width:100%;align-items:center;gap:12px;text-align:left;padding:11px;border-radius:12px;color:#254467}
+.sii-erp-search-hit:hover,.sii-erp-search-hit:focus-visible{background:#eff6fe}
+.sii-erp-search-hit>span:first-child{display:flex;padding:10px;background:#eff5fe;border-radius:10px;color:#1d5e9d}
+.sii-erp-search-hit>span:nth-child(2){flex:1;min-width:0}
+.sii-erp-search-hit strong{display:block;color:#172a42;font-weight:850;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sii-erp-search-hit small{display:block;color:#65788b;font-size:11px;margin-top:2px}
+.sii-erp-search-panel footer{padding:11px 15px;background:#f8fafc;border-top:1px solid #e7edf4;color:#718096;font-size:10px}
+.sii-erp-search-message{padding:25px 16px;color:#60748b;text-align:center;font-size:12px}
+.sii-erp-search-warning{padding:10px;border-radius:8px;background:#fff7ed;color:#92400e;font-size:11px}
+
+/* Tablero compacto, sin montos ficticios. */
+.sii-erp-home{display:flex;flex-direction:column;gap:18px;padding-bottom:8px}
+.sii-erp-home-head{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:3px 2px}
+.sii-erp-eyebrow{font-size:10px;letter-spacing:.14em;color:#6684a7;text-transform:uppercase;font-weight:900}
+.sii-erp-home-head h1{font-size:clamp(23px,2.7vw,34px);letter-spacing:-.035em;color:#172a42;font-weight:950;margin-top:4px}
+.sii-erp-home-head p{color:#66778b;font-size:13px;margin-top:3px}
+.sii-erp-status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;background:white;border:1px solid #e1e8f1;border-radius:100px;color:#3d536c;font-size:10px;font-weight:850}
+.sii-erp-status>span{width:7px;height:7px;border-radius:50%;background:#1ca57b}
+.sii-erp-status.is-offline>span{background:#eda248}
+.sii-erp-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sii-erp-kpi{
+  text-align:left;min-width:0;background:white;border:1px solid #dfe7f0;
+  border-radius:15px;padding:17px;box-shadow:0 3px 14px rgba(25,50,82,.045);
+  transition:border-color .12s ease,transform .12s ease
+}
+.sii-erp-kpi:hover{border-color:#b7cee9;transform:translateY(-1px)}
+.sii-erp-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:850;color:#677992}
+.sii-erp-kpi-top svg{color:#2369b0;flex-shrink:0}
+.sii-erp-kpi.is-danger{border-left:3px solid #d34b51}
+.sii-erp-kpi.is-danger .sii-erp-kpi-top svg{color:#bd3844}
+.sii-erp-kpi strong{display:block;color:#172a42;font-size:clamp(18px,2vw,26px);font-weight:900;letter-spacing:-.035em;margin:12px 0 5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sii-erp-kpi.is-danger strong{color:#b52f3c}
+.sii-erp-kpi small{color:#728398;font-size:10px}
+.sii-erp-home-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:14px}
+.sii-erp-panel{min-width:0;background:#fff;border:1px solid #dfe7f0;border-radius:16px;padding:18px;box-shadow:0 4px 16px rgba(27,50,84,.04)}
+.sii-erp-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.sii-erp-panel-heading h2{font-weight:900;color:#172a42;font-size:17px;margin-top:2px;letter-spacing:-.02em}
+.sii-erp-link{display:inline-flex;align-items:center;gap:3px;color:#2563a6;font-size:11px;font-weight:850;white-space:nowrap}
+.sii-erp-link:hover{text-decoration:underline}
+.sii-erp-attention-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #edf1f6}
+.sii-erp-attention-row>div{min-width:0}
+.sii-erp-attention-row strong{display:block;color:#223851;font-size:12px;overflow-wrap:anywhere}
+.sii-erp-attention-row small{display:block;color:#6e8196;font-size:10px;margin-top:4px}
+.sii-erp-attention-row>b{color:#a92c38;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+.sii-erp-overdue{color:#b93643;font-weight:800}
+.sii-erp-empty{background:#eef8f4;border:1px solid #d4eae1;color:#24745a;padding:14px;border-radius:11px;font-size:12px}
+.sii-erp-panel-foot{display:flex;justify-content:space-between;gap:12px;padding-top:14px;margin-top:8px;border-top:1px solid #e4eaf2;font-size:11px;color:#697d94}
+.sii-erp-panel-foot strong{font-size:13px;color:#234368}
+.sii-erp-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.sii-erp-shortcut{display:flex;align-items:center;gap:10px;border:1px solid #e0e8f0;border-radius:12px;padding:12px 10px;text-align:left;min-width:0}
+.sii-erp-shortcut:hover{background:#f1f7ff;border-color:#a6c9ef}
+.sii-erp-shortcut-icon{width:38px;height:38px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:10px;background:#eaf2fd;color:#1f609d}
+.sii-erp-shortcut>span:nth-child(2){min-width:0;flex:1}
+.sii-erp-shortcut strong{display:block;font-size:11px;color:#172a42;font-weight:850}
+.sii-erp-shortcut small{display:block;margin-top:3px;color:#75869a;font-size:10px}
+.sii-erp-shortcut>svg{color:#8da1b9;flex-shrink:0}
+.sii-erp-workflow{display:flex;align-items:stretch;gap:7px;overflow-x:auto;scrollbar-width:thin}
+.sii-erp-workflow button{flex:1 0 135px;text-align:left;border:1px solid #e0e8f2;background:#f9fbfd;border-radius:12px;padding:12px;min-width:0}
+.sii-erp-workflow button:hover{background:#eef5fd;border-color:#b6cdec}
+.sii-erp-workflow button span{font-size:10px;color:#3772ad;font-weight:900}
+.sii-erp-workflow button strong{display:block;color:#172a42;font-size:12px;margin:7px 0 2px}
+.sii-erp-workflow button small{font-size:10px;color:#75859a}
+.sii-erp-flow-arrow{align-self:center;color:#7f9bbb;font-size:22px}
+.sii-erp-note{font-size:10px;color:#8493a4;margin-top:12px}
+.sii-erp-insights{display:flex;flex-direction:column;gap:9px}
+.sii-erp-insights button{display:flex;align-items:center;gap:13px;border:1px solid #e0e7f1;border-radius:11px;padding:12px;text-align:left}
+.sii-erp-insights button:hover{background:#f4f8fd}
+.sii-erp-insights button>svg:first-child{color:#2869a8;flex-shrink:0}
+.sii-erp-insights button>span{min-width:0;flex:1}
+.sii-erp-insights b{display:block;font-size:12px;color:#172a42}
+.sii-erp-insights small{display:block;color:#78889a;font-size:10px;margin-top:3px}
+.sii-erp-insights button>svg:last-child{color:#9badc1;flex-shrink:0}
+
+@media(max-width:1190px){
+  .sii-erp-head-current{display:none}
+  .sii-erp-context-caption{display:none}
+}
+@media(max-width:1024px){
+  .sii-erp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sii-erp-home-grid{grid-template-columns:1fr}
+}
+@media(max-width:767px){
+  .sii-erp-header{min-height:60px;padding:8px 10px;gap:8px}
+  .sii-erp-brand{gap:8px}
+  .sii-erp-brand img{width:36px;height:36px}
+  .sii-erp-brand strong{font-size:11px}
+  .sii-erp-brand small{font-size:8px;letter-spacing:.06em}
+  .sii-erp-head-actions{gap:5px}
+  .sii-erp-search-trigger,.sii-erp-create{min-width:37px;height:37px;min-height:37px;padding:8px;justify-content:center}
+  .sii-erp-search-trigger>span,.sii-erp-search-trigger kbd,.sii-erp-create>span{display:none}
+  .sii-erp-head-actions .sii-pro-iconbtn{width:37px;height:37px}
+  .sii-erp-connection{display:none}
+  .sii-erp-push-area{display:none}
+  .sii-erp-logout{padding:8px;font-size:10px}
+  .sii-erp-nav{display:none}
+  .sii-erp-context-nav{padding:7px 10px;gap:8px;min-height:42px}
+  .sii-erp-context-label{font-size:9px}
+  .sii-erp-context-nav button{padding:7px 9px}
+  .sii-erp-shell .sii-pro-main{padding:14px 10px 25px!important}
+  .sii-erp-finance-line{margin:10px 10px;padding:11px;gap:9px}
+  .sii-erp-finance-line>span strong{font-size:12px}
+  .sii-erp-finance-line button{margin-left:0}
+  .sii-erp-local-search{margin:0 10px 10px!important;padding:9px 11px}
+  .sii-erp-local-label{display:none}
+  .sii-erp-kpis{gap:9px}
+  .sii-erp-kpi{padding:12px}
+  .sii-erp-kpi strong{font-size:clamp(15px,5vw,23px)}
+  .sii-erp-panel{padding:14px}
+  .sii-erp-shortcuts{grid-template-columns:1fr}
+  .sii-erp-workflow{padding-bottom:5px}
+  .sii-erp-home-head p{font-size:12px}
+}
+@media(max-width:420px){
+  .sii-erp-brand small{display:none}
+  .sii-erp-brand strong{font-size:10px}
+  .sii-erp-header{gap:4px}
+  .sii-erp-shortcut-icon{width:35px;height:35px}
+}
+@media(prefers-reduced-motion:reduce){
+  .sii-erp-kpi{transition:none}
+  .sii-erp-kpi:hover{transform:none}
+}
