@@ -24,6 +24,7 @@ const Movimientos = lazy(() => import('./pages/Movimientos'));
 const Balance = lazy(() => import('./pages/Balance'));
 const Facturacion = lazy(() => import('./pages/Facturacion'));
 const PresupuestosPDF = lazy(() => import('./pages/PresupuestosPDF'));
+const Remitos = lazy(() => import('./pages/Remitos'));
 const TransferenciaFirestore = lazy(() => import('./pages/TransferenciaFirestore'));
 import { conectarBasesOriginales } from './utils/conectarFirebaseOriginales';
 import { solicitarChequeoPush } from './utils/pushClient';
@@ -1246,7 +1247,7 @@ export default function App() {
                 {!online&&<div role="status" className="mb-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 p-3 sm:p-4 text-sm">
                     <strong className="block">Sin conexión · Modo consulta</strong>
                     Estás viendo los datos que se sincronizaron previamente en este dispositivo.
-                    Podés buscar registros, consultar saldos y preparar una cotización como borrador local.
+                    Podés buscar registros, consultar saldos, preparar una cotización como borrador local e imprimir remitos con los datos disponibles en este equipo.
                     Para confirmar cobros, pagos, anulaciones o emitir cotizaciones oficiales necesitás Internet.
                 </div>}
                 
@@ -1274,6 +1275,7 @@ export default function App() {
                 )}
 
                 {mode === 'quotesPDF' && <PresupuestosPDF />}
+                {mode === 'remitos' && <Remitos />}
                 {mode === 'migration' && <TransferenciaFirestore rol="destino" exportarOrigenes={conectarBasesOriginales} />}
 
                 {mode === 'billing' && (
