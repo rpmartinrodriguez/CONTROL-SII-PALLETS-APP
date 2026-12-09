@@ -1154,3 +1154,13 @@ button.sii-finance-collect:hover,button.sii-finance-small:hover {
 @media(prefers-reduced-motion:reduce){
   .sii-c360-drawer{animation:none}
 }
+
+/* Auditoría visible dentro de la ficha sin ampliar la zona de acciones. */
+.sii-c360-audit{margin-top:10px;padding:9px 11px;background:#fff9ed;
+  border:1px solid #ead8b8;border-radius:9px}
+.sii-c360-audit summary{color:#805d2a;font-size:10px;font-weight:850;cursor:pointer}
+.sii-c360-audit-items{display:flex;flex-direction:column;gap:6px;padding-top:10px}
+.sii-c360-audit-items p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;
+  border-top:1px solid #efdfc9;padding-top:6px;font-size:10px}
+.sii-c360-audit-items strong{color:#6d4d27}
+.sii-c360-audit-items span{color:#756a58}
