@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {IconX,IconWallet,IconPrinter,IconDownload,IconMessage,IconEye,
+import {IconX,IconPrinter,IconDownload,IconMessage,IconEye,
   IconPencil,IconCheck,IconCalendar,IconFileText,IconChevronLeft} from './Icons';
 import {formatMoney} from '../utils/helpers';
 
@@ -36,13 +36,15 @@ export default function FichaCobranzas360({
   const [mostrarHistorial,setMostrarHistorial]=useState({});
   const dialog=useRef(null);
   const cerrar=useRef(null);
+  const onCloseRef=useRef(onClose);
+  onCloseRef.current=onClose;
   useEffect(()=>{
     const previous=document.activeElement;
     const previousOverflow=document.body.style.overflow;
     document.body.style.overflow='hidden';
     cerrar.current?.focus();
     const handleKey=e=>{
-      if(e.key==='Escape'){e.preventDefault();onClose();return;}
+      if(e.key==='Escape'){e.preventDefault();onCloseRef.current();return;}
       if(e.key!=='Tab'||!dialog.current)return;
       const active=[...dialog.current.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href],select:not([disabled])')]
         .filter(el=>el.getClientRects().length>0);
@@ -57,7 +59,7 @@ export default function FichaCobranzas360({
       document.removeEventListener('keydown',handleKey);
       if(previous?.isConnected)previous.focus();
     };
-  },[onClose]);
+  },[]);
   const documentos=useMemo(()=>{
     if(!ficha)return[];
     const needle=filtroNumero.trim().toLocaleLowerCase('es-AR');
@@ -71,11 +73,6 @@ export default function FichaCobranzas360({
     });
   },[ficha,tab,filtroNumero]);
   if(!ficha)return null;
-  const fullGroup={
-    key:ficha.key,label:ficha.nombre,
-    items:ficha.documentos.map(d=>d.item),
-    total:ficha.saldoCentavos/100,count:ficha.documentos.length
-  };
   const shareWhatsapp=()=>{
     const text='Hola, te contacto desde SII PALLETS por una consulta sobre el estado de cuenta. Gracias.';
     window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
