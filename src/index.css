@@ -639,3 +639,124 @@ button.sii-finance-collect:hover,button.sii-finance-small:hover {
   .sii-erp-kpi{transition:none}
   .sii-erp-kpi:hover{transform:none}
 }
+
+
+/* ====================================================================
+   UX refinamiento 3.1: lectura clara y jerarquía en los datos editables.
+   Aplicación solamente; informes e impresión PDF conservan su formato.
+   ==================================================================== */
+
+/* El indicador activo se desplaza al desplegable abierto; aporta además
+   un fondo sutil para diferenciar el menú actualmente desplegado. */
+.sii-erp-area-button.is-open{
+  background:#eaf3ff;
+  color:#155997;
+  border-bottom-color:#2563a6;
+}
+.sii-erp-area-menu{padding:8px;min-width:244px}
+.sii-erp-area-menu>button:first-child{margin-top:0}
+.sii-erp-area-menu>button{
+  border:1px solid transparent;
+  padding:12px 13px;
+}
+.sii-erp-area-menu>button:hover,
+.sii-erp-area-menu>button:focus-visible{
+  background:#edf5ff;border-color:#d1e5fb;
+}
+.sii-erp-area-menu>button.is-selected{
+  background:#eaf2fe;border-color:#c5dcf5;
+}
+
+/* Campos de carga diferenciados de tarjetas, tablas y textos de lectura.
+   Exclusiones: radio, checkbox, rango, botones y precio en alerta roja. */
+.sii-erp-shell .sii-pro-main :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not(.sii-presupuesto-precio-alerta),
+  select,
+  textarea
+){
+  background-color:#f5f9ff !important;
+  border:1.5px solid #9dacbf !important;
+  border-radius:10px;
+  box-shadow:inset 0 1px 2px rgba(19,48,84,.05);
+  color:#172a42;
+  min-height:42px;
+  transition:border-color .14s ease,box-shadow .14s ease,background-color .14s ease;
+}
+.sii-erp-shell .sii-pro-main :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not(.sii-presupuesto-precio-alerta),
+  select,
+  textarea
+):hover:not(:disabled):not(:focus){
+  border-color:#708daa !important;
+  background-color:#f0f6fe !important;
+}
+.sii-erp-shell .sii-pro-main :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not(.sii-presupuesto-precio-alerta),
+  select,
+  textarea
+):focus{
+  border-color:#2668ae !important;
+  background-color:#fff !important;
+  box-shadow:0 0 0 3px rgba(37,99,166,.16),inset 0 1px 1px rgba(19,48,84,.035);
+  outline:none !important;
+}
+.sii-erp-shell .sii-pro-main :is(input,select,textarea):disabled{
+  opacity:.74;
+  cursor:not-allowed;
+  background:#e9eff5 !important;
+  border-color:#c1cbd7 !important;
+}
+.sii-erp-shell .sii-pro-main :is(input,textarea)::placeholder{
+  color:#73869d;
+  opacity:1;
+}
+.sii-erp-shell .sii-pro-main :is(input,textarea)[aria-invalid="true"],
+.sii-erp-shell .sii-pro-main :is(input,textarea):user-invalid{
+  border-color:#be3649 !important;
+  background-color:#fff5f5 !important;
+}
+/* No desactivar la alerta de precio de cotización por un tema visual. */
+.sii-erp-shell .sii-pro-main .sii-presupuesto-precio-alerta{
+  border:2px solid #e11d48 !important;
+  background:#fff1f2 !important;
+}
+.sii-erp-shell .sii-pro-main label:has(>input,>select,>textarea),
+.sii-erp-shell .sii-pro-main form label{
+  color:#304963;
+  font-weight:750;
+}
+.sii-erp-shell .sii-pro-main form{
+  border-color:#cdd9e7;
+}
+.sii-erp-shell .sii-pro-main :is([role="dialog"],.modal-overlay>div){
+  border-color:#c1d0df;
+  box-shadow:0 14px 48px rgba(17,45,77,.17);
+}
+.sii-erp-shell .sii-pro-main :is([role="dialog"],.modal-overlay>div) :is(input,select,textarea){
+  border-radius:9px;
+}
+.sii-erp-shell .sii-pro-main :is([role="dialog"],.modal-overlay>div) :is(h2,h3){
+  color:#203e60;
+}
+
+/* Las consultas generales conservan la caja propia de búsqueda. */
+.sii-erp-shell .sii-pro-search{
+  border-color:#b4c7dc;
+  background:#fff;
+}
+.sii-erp-shell .sii-pro-search:focus-within{
+  border-color:#397ab7;
+  box-shadow:0 0 0 3px rgba(37,99,166,.12);
+}
+
+/* Mantener cualquier formulario limpio al imprimir. */
+@media print{
+  .sii-erp-shell .sii-pro-main :is(input,select,textarea){
+    box-shadow:none !important;
+    background:#fff !important;
+    border-color:#999 !important;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  .sii-erp-shell .sii-pro-main :is(input,select,textarea){transition:none}
+}
