@@ -8,7 +8,7 @@ const t=(pdf,value,x,y,size=8,options={})=>{
   pdf.setTextColor(25,30,35);
   pdf.text(String(value??''),x,y,{align:options.align||'left'});
 };
-const fmtCantidad=n=>Number(n).toLocaleString('es-AR',{maximumFractionDigits:3});
+const fmtCantidad=n=>Number(n).toLocaleString('es-AR',{minimumFractionDigits:3,maximumFractionDigits:3});
 const textoLineas=(pdf,value,width,max=2)=>{
   const raw=String(value||'');
   const arr=pdf.splitTextToSize(raw,width);
