@@ -25,6 +25,7 @@ const Balance = lazy(() => import('./pages/Balance'));
 const Facturacion = lazy(() => import('./pages/Facturacion'));
 const PresupuestosPDF = lazy(() => import('./pages/PresupuestosPDF'));
 const Remitos = lazy(() => import('./pages/Remitos'));
+const InicioGestion = lazy(() => import('./pages/InicioGestion'));
 const TransferenciaFirestore = lazy(() => import('./pages/TransferenciaFirestore'));
 import { conectarBasesOriginales } from './utils/conectarFirebaseOriginales';
 import { solicitarChequeoPush } from './utils/pushClient';
@@ -39,7 +40,7 @@ const usuarioAutorizado = user=>Boolean(user && !user.isAnonymous &&
   EMAILS_AUTORIZADOS.includes(String(user.email||'').toLowerCase()));
 
 export default function App() {
-    const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('migracion') === '1' ? 'migration' : 'collect'));
+    const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('migracion') === '1' ? 'migration' : 'home'));
     const [sidebarMinimizado,setSidebarMinimizado]=useState(()=>{
         try{return window.localStorage.getItem('sii-sidebar-minimizado-v1')==='true';}
         catch{return false;}
@@ -94,6 +95,7 @@ export default function App() {
     const [editingId, setEditingId] = useState(null); 
     const [expandedGroups, setExpandedGroups] = useState({});
     const [searchTerm, setSearchTerm] = useState("");
+    const [busquedaCotizacionExterna,setBusquedaCotizacionExterna]=useState(null);
     const [showNotifPanel, setShowNotifPanel] = useState(false);
     const [focoPago, setFocoPago] = useState('');
     const [notifPermission, setNotifPermission] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'default');
@@ -1146,6 +1148,38 @@ export default function App() {
         setShowNotifPanel(false);
         if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
     };
+    const crearDesdeAccesoRapido=(accion)=>{
+      if(accion==='quote'){changeMode('quotesPDF');return;}
+      if(accion==='remito'){changeMode('remitos');return;}
+      if(accion==='collect'){
+        changeMode('collect');
+        setNewItem({number:'',issueDate:'',dueDate:'',amount:'',payee:'',paidAmount:0,
+          subtype:'invoice',category:'others',status:'pending',monthYear:'',
+          cashType:'income',bank:'',isRecurring:false,installments:2});
+        setShowAddForm(true);
+        return;
+      }
+      if(accion==='cash'){
+        changeMode('cashbox');
+        setNewItem(prev=>({...prev,amount:'',payee:'',cashType:'income'}));
+        setShowAddForm(true);
+      }
+    };
+    const seleccionarResultadoBusqueda=(item)=>{
+      if(!item)return;
+      if(item.mode==='quotesPDF'){
+        setBusquedaCotizacionExterna({texto:item.clave||item.titulo,version:Date.now()});
+        changeMode('quotesPDF');
+      }else if(item.mode==='collect'){
+        changeMode('collect');
+        setActiveFilter('all');
+        setSelectedDateFilter(null);
+        setSearchTerm(String(item.clave||item.titulo||'').slice(0,140));
+      }else if(item.mode==='pay'){
+        changeMode('pay');
+        setFocoPago(String(item.clave||item.titulo||'').slice(0,140));
+      }
+    };
 
     // La campanita lleva a la sección y, cuando hay una referencia disponible,
     // la busca en el listado correspondiente. No modifica registros financieros.
@@ -1223,7 +1257,7 @@ export default function App() {
         }
         await signOut(auth);
         setUser(null);
-        setMode('collect');
+        setMode('home');
     };
 
     // Mantener el acceso anterior hasta que se aprovisione Firebase y se habilite
@@ -1236,8 +1270,9 @@ export default function App() {
 
     // EL TRUCO 100% PANTALLA COMPLETA: w-full min-h-screen sin límites
     return (
-        <div className={'sii-pro-app w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
+        <div className={'sii-pro-app sii-erp-shell w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
             <ProWorkspace mode={mode} onNavigate={changeMode} onOpenNotification={abrirDesdeNotificacion}
+               onQuickAction={crearDesdeAccesoRapido} onSelectSearch={seleccionarResultadoBusqueda}
               user={LOGIN_REQUIRED?user:null} onLogout={cerrarSesionSii} online={online}
               collectItems={collectItems} payItems={payItems} pagosAvanzados={pagosAvanzados}
               searchTerm={searchTerm} setSearchTerm={setSearchTerm}
@@ -1252,6 +1287,10 @@ export default function App() {
                 </div>}
                 
                 <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm">Cargando sección de SII PALLETS…</div>}>
+                {/* Inicio gerencial: solo lectura de los registros que la app ya cargó. */}
+                {mode === 'home' && <InicioGestion
+                    collectItems={collectItems} pagosAvanzados={pagosAvanzados}
+                    onNavigate={changeMode} onQuickAction={crearDesdeAccesoRapido} online={online}/>}
                 {/* PORTAL A PANTALLA COMPLETA: APLICACIÓN AVANZADA DE PAGOS */}
                 {mode === 'pay' && (online?
                     <div className="w-full h-[calc(100dvh-190px)] min-h-[320px] md:h-[calc(100vh-140px)] bg-white sm:rounded-2xl shadow-xl overflow-hidden animate-fade-in border-0 sm:border border-gray-200">
@@ -1274,7 +1313,7 @@ export default function App() {
                     </section>
                 )}
 
-                {mode === 'quotesPDF' && <PresupuestosPDF />}
+                {mode === 'quotesPDF' && <PresupuestosPDF externalSearch={busquedaCotizacionExterna}/>}
                 {mode === 'remitos' && <Remitos />}
                 {mode === 'migration' && <TransferenciaFirestore rol="destino" exportarOrigenes={conectarBasesOriginales} />}
 
