@@ -8,6 +8,7 @@ import { formatMoney, formatDate, getCategoryLabel, getCategoryColor } from '../
 import ResumenCuentasCobros from './ResumenCuentasCobros';
 import { resumirSaldosCuentasCorrientes, htmlSaldosCuentasCorrientes } from '../utils/saldosCuentasCorrientes';
 import { handleReportAction } from '../utils/helpers';
+import { resumirVencimientosCliente } from '../utils/presentacionCobranzas';
 
 export default function Movimientos({
     mode, theme, payTab, setPayTab, totalRealizados, balanceData, dashboardData, activeFilter, setActiveFilter,
@@ -18,6 +19,22 @@ export default function Movimientos({
 }) {
     // Nuevo estado local para controlar qué cliente tiene su "Historial de Pagadas" abierto
     const [expandedHistory, setExpandedHistory] = useState({});
+    const [abrirInformeCuentas, setAbrirInformeCuentas] = useState(0);
+    const alternarNuevoRegistro=()=>{
+        setEditingId(null);
+        setNewItem({
+            number:'',issueDate:new Date().toISOString().split('T')[0],dueDate:'',
+            amount:'',payee:'',paidAmount:0,subtype:mode==='collect'?'invoice':'cheque',
+            category:'others',status:'pending',isRecurring:false,installments:2,bank:''
+        });
+        setShowAddForm(!showAddForm);
+    };
+    const categoriasVencimiento=[
+        {id:'vencidos',nombre:'Vencidos',className:'is-overdue'},
+        {id:'semana',nombre:'Esta semana',className:'is-week'},
+        {id:'futuro',nombre:'A futuro',className:'is-future'},
+        {id:'sinFecha',nombre:'Sin fecha',className:'is-undated'}
+    ];
     const imprimirSaldosGenerales = () => {
         // Usa todos los documentos de Cobros, sin limitarse a un cliente, fecha o filtro visual.
         const resumen=resumirSaldosCuentasCorrientes(collectItems);
@@ -193,24 +210,42 @@ export default function Movimientos({
                 </div>
             )}
 
-            {/* Informe de cuentas 1/2: usa todos los registros, no la lista filtrada de la vista. */}
-            {mode === 'collect' && <>
-                <div className="mb-4 rounded-xl border border-blue-200 bg-white p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            {/* Cobranzas: todas las acciones generales juntas, siempre visibles.
+                Ambos informes usan exactamente los generadores preexistentes. */}
+            {mode==='collect'&&<section className="sii-cobros-acciones" aria-label="Acciones generales de Cobranzas">
+                <div className="sii-cobros-acciones-title">
                     <div>
-                        <p className="text-sm font-extrabold text-slate-900">Cuentas corrientes · Saldos generales</p>
-                        <p className="text-xs text-slate-500 mt-1">Imprimir todos los clientes con deuda, sus saldos y el total general, sin aplicar filtros.</p>
+                        <p className="sii-cobros-eyebrow">Gestión de cuentas corrientes</p>
+                        <h2>Cobranzas y estados de cuenta</h2>
+                        <p>Informes generales y registros en un mismo lugar.</p>
                     </div>
-                    <button type="button" onClick={imprimirSaldosGenerales}
-                        className="inline-flex justify-center items-center gap-2 rounded-xl bg-blue-800 hover:bg-blue-900 text-white px-4 py-3 text-sm font-bold shrink-0">
-                        <IconPrinter className="w-4 h-4"/> Imprimir todos los saldos
+                </div>
+                <div className="sii-cobros-acciones-grid">
+                    <button type="button" className="sii-cobros-accion is-listado" onClick={imprimirSaldosGenerales}
+                        title="Imprimir los saldos de todos los clientes con deuda, sin aplicar filtros">
+                        <span className="sii-cobros-accion-icon"><IconPrinter className="w-5 h-5"/></span>
+                        <span><strong>Estado general de cuentas corrientes</strong><small>Todos los clientes y saldos</small></span>
+                    </button>
+                    <button type="button" className="sii-cobros-accion is-informe" onClick={()=>setAbrirInformeCuentas(v=>v+1)}
+                        title="Informe de facturación Cuenta 1 y Cuenta 2 por período">
+                        <span className="sii-cobros-accion-icon"><IconFileText className="w-5 h-5"/></span>
+                        <span><strong>Informe de facturación · Cuentas 1 y 2</strong><small>Seleccionar fechas e imprimir</small></span>
+                    </button>
+                    <button type="button" className={'sii-cobros-accion is-nuevo '+(showAddForm?'is-cancelando':'')}
+                        onClick={alternarNuevoRegistro} aria-expanded={showAddForm}
+                        aria-controls="sii-movimiento-form">
+                        <span className="sii-cobros-accion-icon"><IconPlus className="w-5 h-5"/></span>
+                        <span><strong>{showAddForm?'Cancelar nuevo registro':'Nuevo registro'}</strong>
+                          <small>{showAddForm?'Cerrar formulario':'Cargar comprobante o cobro'}</small></span>
                     </button>
                 </div>
-                <ResumenCuentasCobros collectItems={collectItems}/>
-            </>}
+                <ResumenCuentasCobros collectItems={collectItems}
+                  ocultarBoton triggerOpen={abrirInformeCuentas}/>
+            </section>}
 
             {/* Total Card */}
             {payTab !== 'bancos' && (
-                <div className={`bg-white p-5 rounded-2xl shadow-md border-l-8 mb-6 flex items-center justify-between ${theme.border}`}>
+                <div className={`bg-white p-5 rounded-2xl shadow-md border-l-8 mb-6 flex items-center justify-between ${theme.border} ${mode==='collect'?'sii-cobros-total':''}`}>
                     <div>
                         <p className={`text-xs font-bold uppercase tracking-wide mb-1 ${theme.text}`}>
                             {mode === 'pay' 
@@ -230,7 +265,7 @@ export default function Movimientos({
             )}
 
             {!(mode === 'pay' && payTab === 'realizados') && payTab !== 'bancos' && (
-                <div className="grid grid-cols-3 gap-2 mb-6">
+                <div className={mode==='collect'?'sii-cobros-filtros grid grid-cols-3 gap-2 mb-6':'grid grid-cols-3 gap-2 mb-6'}>
                     {[
                         { id: 'expired', label: 'Vencidos', color: 'red', data: dashboardData.expired }, 
                         { id: 'urgent', label: 'Esta Semana', color: 'orange', data: dashboardData.urgent }, 
@@ -269,28 +304,9 @@ export default function Movimientos({
                 </div>
             )}
 
-            {!(mode === 'pay' && payTab === 'realizados') && payTab !== 'bancos' && (
-                <button 
-                    onClick={() => { 
-                        setEditingId(null); 
-                        setNewItem({ 
-                            number: '', 
-                            issueDate: new Date().toISOString().split('T')[0], 
-                            dueDate: '', 
-                            amount: '', 
-                            payee: '', 
-                            paidAmount: 0, 
-                            subtype: mode === 'collect' ? 'invoice' : 'cheque', 
-                            category: 'others', 
-                            status: 'pending', 
-                            isRecurring: false, 
-                            installments: 2, 
-                            bank: '' 
-                        }); 
-                        setShowAddForm(!showAddForm); 
-                    }} 
-                    className={`w-full ${theme.btn} hover:opacity-90 text-white p-3 rounded-xl shadow-md mb-6 flex items-center justify-center gap-2 font-bold transition-all active:scale-95`}
-                >
+            {mode!=='collect'&&!(mode === 'pay' && payTab === 'realizados') && payTab !== 'bancos' && (
+                <button type="button" onClick={alternarNuevoRegistro}
+                    className={`w-full ${theme.btn} hover:opacity-90 text-white p-3 rounded-xl shadow-md mb-6 flex items-center justify-center gap-2 font-bold transition-all active:scale-95`}>
                     <IconPlus className="w-5 h-5"/> {showAddForm ? 'Cancelar' : 'Nuevo Registro'}
                 </button>
             )}
@@ -478,7 +494,7 @@ export default function Movimientos({
 
             {/* LIST (COBROS, PAGOS, CARTERA, GASTOS) */}
             {payTab !== 'bancos' && (
-            <div className="space-y-3">
+            <div className={mode==='collect'?'sii-cobros-lista space-y-3':'space-y-3'}>
                 {selectedDateFilter && (
                     <div className="mb-4 flex justify-between items-center bg-violet-50 p-3 rounded-lg border border-violet-100 mt-4">
                         <span className="text-sm text-violet-800 font-bold flex items-center gap-2">
@@ -495,8 +511,9 @@ export default function Movimientos({
 
                 {groupedView && (groupedView.type === 'flat' ? groupedView.data.map(item => renderMovementCard(item)) : groupedView.data.map((group, idx) => {
                     const isClientGroup = groupedView.type === 'client-grouped';
+                    const resumenCliente=isClientGroup?resumirVencimientosCliente(group.items,getDays):null;
                     return (
-                    <div key={idx} className="sii-client-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-3">
+                    <div key={idx} className={'sii-client-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-3 '+(isClientGroup?'sii-cobros-cliente':'')}>
                         <div className="sii-client-card-layout">
                             <button type="button"
                                 aria-expanded={Boolean(expandedGroups[group.key])}
@@ -504,7 +521,7 @@ export default function Movimientos({
                                 onClick={()=>setExpandedGroups(p=>({...p,[group.key]:!p[group.key]}))}
                                 className="sii-client-card-toggle text-left">
                                 {isClientGroup ? (
-                                    <span className="bg-emerald-100 text-emerald-700 rounded-xl w-11 h-11 shrink-0 flex items-center justify-center">
+                                    <span className="sii-cobros-cliente-avatar bg-emerald-100 text-emerald-700 rounded-xl w-11 h-11 shrink-0 flex items-center justify-center">
                                         <IconUserGroup className="w-5 h-5"/>
                                     </span>
                                 ) : (
@@ -519,15 +536,24 @@ export default function Movimientos({
                                 )}
                                 <span className="sii-client-card-name">
                                     <strong className="text-sm sm:text-base font-black text-slate-900 break-words leading-snug">{groupedView.type==='client-grouped'||mode==='expenses'?group.label:`${group.items.length} ítems`}</strong>
-                                    {(groupedView.type==='client-grouped'||mode==='expenses')&&<small className="block mt-1 text-xs font-medium text-slate-500">{group.count} {mode==='pay'&&payTab==='realizados'?'pagados':'pendientes'}</small>}
+                                    {(groupedView.type==='client-grouped'||mode==='expenses')&&<small className="block mt-1 text-xs font-medium text-slate-500">
+                                      {isClientGroup?resumenCliente.pendientes:group.count} {mode==='pay'&&payTab==='realizados'?'pagados':'pendientes'}
+                                    </small>}
+                                    {isClientGroup&&<span className="sii-cobros-cliente-indicadores">
+                                      <span className="is-overdue">Vencidos: <b>{resumenCliente.grupos.vencidos.length}</b></span>
+                                      <span className="is-week">Esta semana: <b>{resumenCliente.grupos.semana.length}</b></span>
+                                      <span className="is-future">A futuro: <b>{resumenCliente.grupos.futuro.length}</b></span>
+                                      {resumenCliente.grupos.sinFecha.length>0&&
+                                        <span className="is-undated">Sin fecha: <b>{resumenCliente.grupos.sinFecha.length}</b></span>}
+                                    </span>}
                                 </span>
                             </button>
                             <div className="sii-client-card-bottom">
                                 <div className="sii-client-card-amount">
-                                    <span className="text-[10px] uppercase font-extrabold tracking-wider text-slate-500 sm:hidden">Saldo del cliente</span>
+                                    <span className="sii-cobros-saldo-label text-[10px] uppercase font-extrabold tracking-wider text-slate-500">Saldo pendiente</span>
                                     <strong className="text-slate-900 tabular-nums">{formatMoney(group.total)}</strong>
                                 </div>
-                                <div className="sii-client-card-controls">
+                                <div className="sii-client-card-controls" role="group" aria-label={'Acciones de '+String(group.label||'grupo')}>
                                     {isClientGroup&&<>
                                         <button type="button" onClick={()=>triggerClientReport(group,'print')}
                                             className="sii-client-card-icon" aria-label={'Imprimir estado de '+group.label} title="Imprimir estado">
@@ -548,7 +574,7 @@ export default function Movimientos({
                         </div>
                         {/* CONTENIDO DESPLEGADO DEL CLIENTE/FECHA */}
                         {expandedGroups[group.key] && (
-                            <div className="border-t border-gray-100 animate-fade-in bg-gray-50 p-2 space-y-2">
+                            <div className={'border-t border-gray-100 animate-fade-in bg-gray-50 p-2 space-y-2 '+(isClientGroup?'sii-cobros-detalle':'')}>
                                 {(() => {
                                     // Separar las pagadas de las pendientes
                                     const pendingItems = group.items.filter(i => i.status !== 'paid');
@@ -557,9 +583,21 @@ export default function Movimientos({
                                     
                                     return (
                                         <>
-                                            {/* SECCIÓN DE PENDIENTES */}
-                                            {pendingItems.length > 0 ? (
-                                                pendingItems.map(item => renderMovementCard(item))
+                                            {/* Vencidos primero, luego semana y a futuro.
+                                                No cambia el orden almacenado ni los importes. */}
+                                            {pendingItems.length>0 ? (
+                                                isClientGroup?
+                                                <div className="sii-cobros-bloques">
+                                                  {categoriasVencimiento.filter(c=>resumenCliente.grupos[c.id].length>0).map(c=>
+                                                    <section key={c.id} className={'sii-cobros-bloque '+c.className}>
+                                                      <div className="sii-cobros-bloque-titulo">
+                                                        <strong>{c.nombre}</strong>
+                                                        <span>{resumenCliente.grupos[c.id].length} comprobante(s) · {formatMoney(resumenCliente.saldos[c.id])}</span>
+                                                      </div>
+                                                      {resumenCliente.grupos[c.id].map(item=>renderMovementCard(item))}
+                                                    </section>)}
+                                                </div>:
+                                                pendingItems.map(item=>renderMovementCard(item))
                                             ) : (
                                                 <p className="text-xs text-gray-400 text-center py-2 italic">No hay comprobantes pendientes.</p>
                                             )}
