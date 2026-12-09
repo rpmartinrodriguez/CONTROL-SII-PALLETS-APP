@@ -92,7 +92,9 @@ test('la ficha lateral reutiliza acciones existentes y no escribe a Firestore',(
   assert.match(mov,/triggerClientReport\(\{/);
   assert.match(mov,/onMarkFull=\{markFullPayment\}/);
   assert.match(mov,/onMarkPartial=\{markPartialPayment\}/);
-  assert.match(mov,/onEdit=\{handleEdit\}/);
+  assert.match(mov,/onEdit=\{item=>\{/);
+  assert.match(mov,/handleEdit\(item\)/);
+  assert.match(mov,/scrollIntoView\(\{behavior:'smooth',block:'start'\}\)/);
   assert.match(mov,/onAnular=\{anularCobro\}/);
   assert.match(mov,/onHistory=\{item=>setHistoryModal/);
   assert.match(app,/online=\{online\}\s+selectedDateFilter/);
