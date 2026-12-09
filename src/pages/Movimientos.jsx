@@ -552,9 +552,11 @@ export default function Movimientos({
                     <div key={isClientGroup?group.key:idx} className={'sii-client-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-3 '+(isClientGroup?'sii-cobros-cliente':'')}>
                         <div className="sii-client-card-layout">
                             <button type="button"
-                                aria-expanded={Boolean(expandedGroups[group.key])}
-                                aria-label={(expandedGroups[group.key]?'Contraer ':'Desplegar ')+String(group.label||'grupo')}
-                                onClick={()=>setExpandedGroups(p=>({...p,[group.key]:!p[group.key]}))}
+                                aria-expanded={isClientGroup?undefined:Boolean(expandedGroups[group.key])}
+                                aria-label={isClientGroup?'Abrir ficha 360° de '+String(group.label||'cliente'):
+                                  (expandedGroups[group.key]?'Contraer ':'Desplegar ')+String(group.label||'grupo')}
+                                onClick={()=>isClientGroup?setFichaAbierta(group.key):
+                                  setExpandedGroups(p=>({...p,[group.key]:!p[group.key]}))}
                                 className="sii-client-card-toggle text-left">
                                 {isClientGroup ? (
                                     <span className="sii-cobros-cliente-avatar bg-emerald-100 text-emerald-700 rounded-xl w-11 h-11 shrink-0 flex items-center justify-center">
@@ -706,7 +708,11 @@ export default function Movimientos({
                 onMarkFull={markFullPayment}
                 onMarkPartial={markPartialPayment}
                 onHistory={item=>setHistoryModal({isOpen:true,item})}
-                onEdit={handleEdit} onAnular={anularCobro}
+                onEdit={item=>{
+                    handleEdit(item);
+                    window.requestAnimationFrame(()=>document.getElementById('sii-movimiento-form')
+                      ?.scrollIntoView({behavior:'smooth',block:'start'}));
+                }} onAnular={anularCobro}
             />}
             {/* MODO PAGOS: BANCOS (Gestión de Bancos) */}
             {mode === 'pay' && payTab === 'bancos' && (
