@@ -146,6 +146,20 @@ export default function FichaCobranzas360({
                       </li>)}</ul>:
                       <p className="sii-c360-missing-history">Importe cobrado registrado, sin desglose histórico disponible.</p>)}
                   </div>}
+                  {(d.auditoria.anulaciones.length>0||d.auditoria.correcciones.length>0)&&
+                    <details className="sii-c360-audit">
+                      <summary>Historial administrativo · {d.auditoria.anulaciones.length} anulaciones · {d.auditoria.correcciones.length} correcciones</summary>
+                      <div className="sii-c360-audit-items">
+                        {d.auditoria.anulaciones.map((a,j)=><p key={'a'+j}>
+                          <strong>Anulación · {fechaAR(a.fecha)}</strong>
+                          <span>{pesosCentavos(a.importeCentavos)} · {a.pagos} cobro(s) del registro anterior</span>
+                        </p>)}
+                        {d.auditoria.correcciones.map((a,j)=><p key={'c'+j}>
+                          <strong>Corrección · {fechaAR(a.fecha)}</strong>
+                          <span>{a.medioAnterior} → {a.medioNuevo} · {pesosCentavos(a.importeCentavos)}</span>
+                        </p>)}
+                      </div>
+                    </details>}
                   <div className="sii-c360-invoice-actions">
                     {!d.saldado&&<button type="button" className="is-accent" disabled={!online||operandoCobro}
                       onClick={()=>accion(onMarkFull,d.item)} title="Abrir confirmación del cobro total">
