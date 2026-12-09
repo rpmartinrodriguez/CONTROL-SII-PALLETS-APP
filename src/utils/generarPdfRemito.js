@@ -85,15 +85,13 @@ const tablaRemito=(pdf,remito,enBlanco)=>{
   for(let i=0;i<rows.length;i++){
     const row=rows[i];
     pdf.setFont('helvetica','normal');pdf.setFontSize(7.1);
-    const parts=row?textoLineas(pdf,row.descripcion,102,2):[];
+    const descripcion=row?(row.codigo?row.codigo+' - ':'')+row.descripcion:'';
+    const parts=row?textoLineas(pdf,descripcion,102,2):[];
     const h=row?Math.max(7.4,parts.length*4.1+2.6):9;
     if(y+h>220)throw Error('Los productos superan el espacio de la hoja. Reducí los renglones o abreviá las descripciones.');
     if(row){
       t(pdf,String(i+1).padStart(4,'0'),9.4,y+4.6,6.7);
-      const desc=row.codigo?row.codigo+' - '+row.descripcion:row.descripcion;
-      pdf.setFont('helvetica','normal');pdf.setFontSize(7.1);
-      const lines=textoLineas(pdf,desc,102,2);
-      lines.forEach((line,j)=>t(pdf,line,22,y+4.5+j*4.1,7.1));
+      parts.forEach((line,j)=>t(pdf,line,22,y+4.5+j*4.1,7.1));
       t(pdf,row.auxiliar||'',129,y+4.5,6.9);
       t(pdf,fmtCantidad(row.cantidad),180.5,y+4.5,8,{align:'center'});
     }
@@ -127,7 +125,7 @@ const firmasYNotas=(pdf,remito)=>{
   if(nota){
     pdf.setFont('helvetica','normal');pdf.setFontSize(7.3);
     const notaLines=pdf.splitTextToSize('NOTAS: '+nota,187);
-    if(notaLines.length>4)throw Error('Las notas no entran en el espacio del remito. Acortá el texto.');
+    if(notaLines.length>3)throw Error('Las notas no entran en el espacio del remito. Acortá el texto.');
     notaLines.forEach((line,i)=>t(pdf,line,11,273+i*3.85,7.3));
   }else t(pdf,'NOTAS:',11,273,7.1);
   pdf.line(8,284,202,284);
