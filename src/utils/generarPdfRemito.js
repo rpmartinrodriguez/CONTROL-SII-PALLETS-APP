@@ -52,9 +52,7 @@ const camposCabecera=(pdf,remito,logo,copia)=>{
   t(pdf,'Compr. Nro.: '+(remito.numero||'________________'),110.5,38.4,8,{bold:true});
   t(pdf,'Fecha de Emisión: '+(remito.fecha?fechaAR(remito.fecha):'____/____/________'),110.5,44,7.5);
   t(pdf,'CUIT: '+EMISOR.cuit,110.5,50.5,8,{bold:true});
-  // No se utiliza EMISOR.ingresosBrutos: actualmente contiene un valor
-  // parecido al CUIT y NO hay constancia de que sea un IIBB válido.
-  t(pdf,'Ingresos Brutos: __________________',110.5,56.5,7);
+  t(pdf,'Ingresos Brutos: '+EMISOR.ingresosBrutos,110.5,56.5,7);
   t(pdf,'Fecha de Inicio de Actividades: '+EMISOR.inicioActividades,110.5,63,7);
   // Cliente de la misma colección usada por Cotizaciones.
   pdf.line(8,95,202,95);
@@ -72,27 +70,33 @@ const camposCabecera=(pdf,remito,logo,copia)=>{
   t(pdf,'Vendedor: '+(remito.vendedor||'_________________'),137,100.5,7.1);
 };
 const tablaRemito=(pdf,remito,enBlanco)=>{
-  const xs=[8,20,127,160,202];
+  // La columna Auxiliar mide 12 mm (1,2 cm); el espacio recuperado
+  // se aprovecha en Descripción para productos largos.
+  const xs=[8,20,148,160,202];
   pdf.setDrawColor(70,77,86);pdf.setLineWidth(.18);
   pdf.setFillColor(229,231,234);
   pdf.rect(8,103,194,9,'FD');
-  [20,127,160].forEach(x=>pdf.line(x,103,x,220));
+  xs.slice(1,-1).forEach(x=>pdf.line(x,103,x,220));
   ['Ítem','Descripción','Auxiliar','Cantidad'].forEach((label,i)=>
-    t(pdf,label,xs[i]+(i===3?(xs[i+1]-xs[i])/2:2),108.7,7,
-      {bold:true,align:i===3?'center':'left'}));
+    t(pdf,label,xs[i]+(i>=2?(xs[i+1]-xs[i])/2:2),108.7,i===2?6.2:7,
+      {bold:true,align:i>=2?'center':'left'}));
   let y=112;
   const rows=enBlanco?Array.from({length:10},()=>null):remito.items;
   for(let i=0;i<rows.length;i++){
     const row=rows[i];
     pdf.setFont('helvetica','normal');pdf.setFontSize(7.1);
     const descripcion=row?(row.codigo?row.codigo+' - ':'')+row.descripcion:'';
-    const parts=row?textoLineas(pdf,descripcion,102,2):[];
+    const parts=row?textoLineas(pdf,descripcion,123,2):[];
     const h=row?Math.max(7.4,parts.length*4.1+2.6):9;
     if(y+h>220)throw Error('Los productos superan el espacio de la hoja. Reducí los renglones o abreviá las descripciones.');
     if(row){
       t(pdf,String(i+1).padStart(4,'0'),9.4,y+4.6,6.7);
       parts.forEach((line,j)=>t(pdf,line,22,y+4.5+j*4.1,7.1));
-      t(pdf,row.auxiliar||'',129,y+4.5,6.9);
+      const auxiliar=String(row.auxiliar||'');
+      pdf.setFont('helvetica','normal');pdf.setFontSize(6.4);
+      if(pdf.getTextWidth(auxiliar)>xs[3]-xs[2]-1.2)
+        throw Error('El campo Auxiliar del ítem '+(i+1)+' no entra en la columna de 1,2 cm. Acortalo.');
+      t(pdf,auxiliar,(xs[2]+xs[3])/2,y+4.5,6.4,{align:'center'});
       t(pdf,fmtCantidad(row.cantidad),180.5,y+4.5,8,{align:'center'});
     }
     y+=h;
@@ -112,9 +116,15 @@ const firmasYNotas=(pdf,remito)=>{
   });
   const label=(l,v)=>l+': '+(v||'_________________');
   pdf.setFont('helvetica','normal');pdf.setFontSize(8);
-  const par1=label('ORIGEN',remito.origen)+'  -  '+label('DESTINO',remito.destino);
+  // Origen y destino son opcionales: no imprimir ni el rótulo ni
+  // una línea de guiones cuando no fueron completados.
+  const origen=String(remito.origen||'').trim();
+  const destino=String(remito.destino||'').trim();
+  const par1=[origen?'ORIGEN: '+origen:'',destino?'DESTINO: '+destino:'']
+    .filter(Boolean).join('  -  ');
   const par2=label('TRANSPORTE',remito.transporte)+'  -  '+label('CHOFER',remito.chofer);
-  const lines1=pdf.splitTextToSize(par1,185),lines2=pdf.splitTextToSize(par2,185);
+  const lines1=par1?pdf.splitTextToSize(par1,185):[];
+  const lines2=pdf.splitTextToSize(par2,185);
   if(lines1.length>2||lines2.length>2)
     throw Error('Los campos de origen, destino, transporte o chofer son demasiado largos.');
   let y=255.3;
@@ -123,11 +133,11 @@ const firmasYNotas=(pdf,remito)=>{
   pdf.line(8,268,202,268);
   const nota=String(remito.nota||'');
   if(nota){
-    pdf.setFont('helvetica','normal');pdf.setFontSize(7.3);
+    pdf.setFont('helvetica','bold');pdf.setFontSize(7.3);
     const notaLines=pdf.splitTextToSize('NOTAS: '+nota,187);
     if(notaLines.length>3)throw Error('Las notas no entran en el espacio del remito. Acortá el texto.');
-    notaLines.forEach((line,i)=>t(pdf,line,11,273+i*3.85,7.3));
-  }else t(pdf,'NOTAS:',11,273,7.1);
+    notaLines.forEach((line,i)=>t(pdf,line,11,273+i*3.85,7.3,{bold:true}));
+  }else t(pdf,'NOTAS:',11,273,7.1,{bold:true});
   pdf.line(8,284,202,284);
 };
 export async function generarPdfRemito(form,{enBlanco=false}={}){
