@@ -3,14 +3,14 @@
 export const AREAS_GESTION=[
   {id:'inicio',titulo:'Inicio',descripcion:'Panorama de la empresa',items:[
     {id:'home',titulo:'Centro de operaciones',descripcion:'Resumen y pendientes'}]},
-  {id:'comercial',titulo:'Comercial',descripcion:'Ventas y documentación',items:[
-    {id:'quotesPDF',titulo:'Cotizaciones',descripcion:'Presupuestos y clientes'},
-    {id:'remitos',titulo:'Remitos',descripcion:'Entrega por triplicado'}]},
   {id:'finanzas',titulo:'Finanzas',descripcion:'Saldos, pagos y bancos',items:[
     {id:'collect',titulo:'Cobranzas',descripcion:'Facturas y cuentas corrientes'},
     {id:'pay',titulo:'Pagos',descripcion:'Proveedores y vencimientos'},
     {id:'cashbox',titulo:'Caja',descripcion:'Entradas y salidas'},
     {id:'wallet',titulo:'Cartera de cheques',descripcion:'Cheques y eCheq'}]},
+  {id:'comercial',titulo:'Comercial',descripcion:'Ventas y documentación',items:[
+    {id:'quotesPDF',titulo:'Cotizaciones',descripcion:'Presupuestos y clientes'},
+    {id:'remitos',titulo:'Remitos',descripcion:'Entrega por triplicado'}]},
   {id:'operaciones',titulo:'Operaciones',descripcion:'Fabricación y costos',items:[
     {id:'pallets',titulo:'Pallets y costos',descripcion:'Modelos y producción'}]},
   {id:'direccion',titulo:'Dirección',descripcion:'Informes gerenciales',items:[
