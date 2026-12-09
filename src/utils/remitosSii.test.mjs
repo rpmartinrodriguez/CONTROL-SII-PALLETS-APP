@@ -94,3 +94,29 @@ test('remitos tiene menú escritorio/móvil y usa clientes de Cotizaciones sin n
   assert.equal(REMITO_BORRADOR_KEY,'sii_remito_borrador_v1');
   assert.equal(REMITO_CLIENTES_CACHE_KEY,'sii_remito_clientes_v1');
 });
+
+test('membrete presenta Ingresos Brutos 20-25711554-3, coincidente con CUIT indicado',()=>{
+  const generador=readFileSync(new URL('./generarPdfRemito.js',import.meta.url),'utf8');
+  const emisor=readFileSync(new URL('./presupuestosSii.js',import.meta.url),'utf8');
+  assert.match(emisor,/ingresosBrutos: '20-25711554-3'/);
+  assert.match(generador,/Ingresos Brutos: '\+EMISOR\.ingresosBrutos/);
+  assert.doesNotMatch(generador,/Ingresos Brutos: __________________/);
+});
+
+test('columna Auxiliar mide 12 mm, conserva 3 copias y controla desbordes',()=>{
+  const generador=readFileSync(new URL('./generarPdfRemito.js',import.meta.url),'utf8');
+  assert.match(generador,/const xs=\[8,20,148,160,202\]/);
+  assert.match(generador,/getTextWidth\(auxiliar\)/);
+  assert.match(generador,/xs\[3\]-xs\[2\]-1\.2/);
+  assert.match(generador,/const parts=row\?textoLineas\(pdf,descripcion,123,2\)/);
+  assert.match(generador,/REMITO_COPIAS\.forEach/);
+});
+
+test('no imprime origen ni destino vacíos y todas las notas figuran en negrita',()=>{
+  const generador=readFileSync(new URL('./generarPdfRemito.js',import.meta.url),'utf8');
+  assert.match(generador,/origen\?'ORIGEN: '\+origen:''/);
+  assert.match(generador,/destino\?'DESTINO: '\+destino:''/);
+  assert.match(generador,/const lines1=par1\?pdf\.splitTextToSize\(par1,185\):\[\]/);
+  assert.match(generador,/notaLines\.forEach\(\(line,i\)=>t\(pdf,line,11,273\+i\*3\.85,7\.3,\{bold:true\}\)\)/);
+  assert.match(generador,/else t\(pdf,'NOTAS:',11,273,7\.1,\{bold:true\}\)/);
+});
