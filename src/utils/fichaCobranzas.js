@@ -15,6 +15,20 @@ const movimientosCobro=item=>{
     comprobante:String(p.proof||'').trim()
   }));
 };
+const auditoriaCobros=item=>({
+  anulaciones:(Array.isArray(item.historialAnulacionesCobro)?item.historialAnulacionesCobro:[])
+    .filter(Boolean).map(r=>({
+      fecha:fechaString(r.fecha),importeCentavos:centavos(r.importeAnulado),
+      pagos:Array.isArray(r.pagos)?r.pagos.length:0
+    })),
+  correcciones:(Array.isArray(item.historialCorreccionesCobro)?item.historialCorreccionesCobro:[])
+    .filter(Boolean).map(r=>({
+      fecha:fechaString(r.fecha),
+      medioAnterior:nombreMedioCobro(r.antes?.method||''),
+      medioNuevo:nombreMedioCobro(r.despues?.method||''),
+      importeCentavos:centavos(r.importe)
+    }))
+});
 export function crearFichaClienteCobros(comprobantes=[],clave='',hoy=hoyArgentinaISO()){
   const key=claveClienteCobros(clave);
   const items=comprobantes.filter(i=>i&&claveClienteCobros(i.payee)===key);
@@ -48,7 +62,7 @@ export function crearFichaClienteCobros(comprobantes=[],clave='',hoy=hoyArgentin
       id:String(item.id||item.number||''),numero:String(item.number||'S/N'),
       emision:fechaString(item.issueDate),vencimiento:fechaString(item.dueDate),
       originalCentavos:original,cobradoCentavos:cobrado,saldoCentavos:saldo,
-      atraso,estado,saldado,parcial,detalle:movimientosCobro(item),item
+      atraso,estado,saldado,parcial,detalle:movimientosCobro(item),auditoria:auditoriaCobros(item),item
     });
   }
   const prioridad=d=>d.saldado?4:d.atraso===null?3:d.atraso>0?0:d.parcial?1:2;
