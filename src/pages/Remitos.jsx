@@ -169,7 +169,14 @@ export default function Remitos(){
               <input value={clienteFiltro} onFocus={()=>setVerClientes(true)}
                 onChange={e=>{
                   setClienteFiltro(e.target.value);setVerClientes(true);
-                  setRemito(r=>({...r,clienteId:'',cliente:{...r.cliente,razonSocial:e.target.value}}));
+                  setRemito(r=>{
+                    // Al reemplazar un cliente seleccionado, no conservar el CUIT,
+                    // domicilio ni condición IVA del destinatario anterior.
+                    const cambiandoCliente=Boolean(r.clienteId);
+                    return {...r,clienteId:'',cliente:cambiandoCliente
+                      ?{razonSocial:e.target.value,cuit:'',domicilio:'',condicionIVA:''}
+                      :{...r.cliente,razonSocial:e.target.value}};
+                  });
                 }} className={input} autoComplete="off" placeholder="Nombre, razón social o CUIT"/>
             </label>
             {verClientes&&clienteFiltro.trim().length>0&&candidatos.length>0&&<div
