@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { 
     IconWallet, IconPrinter, IconDownload, IconPlus, IconCheck, IconEye, 
-    IconMessage, IconPencil, IconTrash, IconChevronDown, IconUserGroup, IconChevronLeft, IconBank, IconFileText 
+    IconMessage, IconPencil, IconTrash, IconChevronDown, IconUserGroup, IconChevronLeft, IconBank, IconFileText, IconCalendar 
 } from '../components/Icons';
 import { formatMoney, formatDate, getCategoryLabel, getCategoryColor } from '../utils/helpers';
 import ResumenCuentasCobros from './ResumenCuentasCobros';
@@ -273,7 +273,8 @@ export default function Movimientos({
                     ].map(filter => (
                         <button 
                             key={filter.id} 
-                            onClick={() => setActiveFilter(activeFilter === filter.id ? 'all' : filter.id)} 
+                            onClick={() => setActiveFilter(activeFilter === filter.id ? 'all' : filter.id)}
+                            aria-pressed={activeFilter===filter.id}
                             className={`p-2 rounded-xl border-2 transition-all text-center flex flex-col items-center justify-center shadow-sm relative ${activeFilter === filter.id ? `bg-${filter.color}-50 border-${filter.color}-500 ring-2 ring-${filter.color}-200` : 'bg-white border-transparent hover:bg-gray-50'}`}
                         >
                             <span className={`text-[10px] font-bold text-${filter.color}-600 uppercase`}>{filter.label}</span>
