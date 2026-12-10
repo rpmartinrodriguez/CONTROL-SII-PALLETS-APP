@@ -89,8 +89,12 @@ test('remitos tiene menú escritorio/móvil y usa clientes de Cotizaciones sin n
   assert.match(pagina,/ejecutar\('descargar'\)/);
   assert.doesNotMatch(pagina,/addDoc\(|setDoc\(|updateDoc\(|deleteDoc\(/);
   assert.match(app,/mode === 'remitos'/);
-  assert.match(menu,/id:'remitos'/);
-  assert.match(movil,/id: 'remitos'/);
+  // Tras el rediseño, los módulos comparten una única definición de
+  // navegación. El remito debe figurar allí y ser consumido por PC/móvil.
+  const navegacion=readFileSync(new URL('./navegacionGestion.js',import.meta.url),'utf8');
+  assert.match(navegacion,/id:'remitos'/);
+  assert.match(menu,/AREAS_GESTION/);
+  assert.match(movil,/AREAS_GESTION/);
   assert.equal(REMITO_BORRADOR_KEY,'sii_remito_borrador_v1');
   assert.equal(REMITO_CLIENTES_CACHE_KEY,'sii_remito_clientes_v1');
 });

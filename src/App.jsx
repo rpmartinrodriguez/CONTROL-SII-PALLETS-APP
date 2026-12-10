@@ -17,6 +17,9 @@ import { desvincularPushDeEsteEquipo, reconectarPushSiAutorizado } from './compo
 import { exportarExcelCategorias, exportarPdfCategorias } from './pages/ExportarCategoriasPagos';
 import { categoriasPagos } from './utils/balanceSemanal';
 import { usePagosReales } from './hooks/usePagosReales';
+import useClientesMaestros from './hooks/useClientesMaestros';
+import {claveCobro,nombreCobro} from './utils/clientesMaestros';
+import {prepararCobroSeguro} from './utils/cobroSeguro';
 // Vistas pesadas: se descargan sólo al ingresar en el módulo.
 const Pallets = lazy(() => import('./pages/Pallets'));
 const Caja = lazy(() => import('./pages/Caja'));
@@ -25,6 +28,7 @@ const Balance = lazy(() => import('./pages/Balance'));
 const Facturacion = lazy(() => import('./pages/Facturacion'));
 const PresupuestosPDF = lazy(() => import('./pages/PresupuestosPDF'));
 const Remitos = lazy(() => import('./pages/Remitos'));
+const InicioGestion = lazy(() => import('./pages/InicioGestion'));
 const TransferenciaFirestore = lazy(() => import('./pages/TransferenciaFirestore'));
 import { conectarBasesOriginales } from './utils/conectarFirebaseOriginales';
 import { solicitarChequeoPush } from './utils/pushClient';
@@ -39,7 +43,7 @@ const usuarioAutorizado = user=>Boolean(user && !user.isAnonymous &&
   EMAILS_AUTORIZADOS.includes(String(user.email||'').toLowerCase()));
 
 export default function App() {
-    const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('migracion') === '1' ? 'migration' : 'collect'));
+    const [mode, setMode] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('migracion') === '1' ? 'migration' : 'home'));
     const [sidebarMinimizado,setSidebarMinimizado]=useState(()=>{
         try{return window.localStorage.getItem('sii-sidebar-minimizado-v1')==='true';}
         catch{return false;}
@@ -64,6 +68,9 @@ export default function App() {
     const pagosIframeRef = useRef(null); 
     const [payItems, setPayItems] = useState([]); 
     const [collectItems, setCollectItems] = useState([]);
+    const maestroClientes=useClientesMaestros(user,collectItems);
+    const cobrosConCliente=maestroClientes.proyectados;
+    const cobroEnCurso=useRef(false);
     const [walletItems, setWalletItems] = useState([]);
     const [expenseItems, setExpenseItems] = useState([]);
     const [cashItems, setCashItems] = useState([]); 
@@ -94,6 +101,7 @@ export default function App() {
     const [editingId, setEditingId] = useState(null); 
     const [expandedGroups, setExpandedGroups] = useState({});
     const [searchTerm, setSearchTerm] = useState("");
+    const [busquedaCotizacionExterna,setBusquedaCotizacionExterna]=useState(null);
     const [showNotifPanel, setShowNotifPanel] = useState(false);
     const [focoPago, setFocoPago] = useState('');
     const [notifPermission, setNotifPermission] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'default');
@@ -477,7 +485,7 @@ export default function App() {
         if (mode === 'balance' && selectedDateFilter) { 
             items = [...payItems, ...collectItems, ...walletItems, ...expenseItems]; 
         } else if (mode === 'collect') { 
-            items = collectItems; 
+            items = cobrosConCliente; 
         } else if (mode === 'wallet') { 
             items = walletItems; 
         } else if (mode === 'expenses') { 
@@ -486,7 +494,7 @@ export default function App() {
         
         if (searchTerm) { 
             const lowerSearch = searchTerm.toLowerCase(); 
-            items = items.filter(i => (i.payee && i.payee.toLowerCase().includes(lowerSearch)) || (i.number && i.number.toLowerCase().includes(lowerSearch))); 
+            items = items.filter(i => (i.payee && i.payee.toLowerCase().includes(lowerSearch)) || (i._siiClienteNombre && i._siiClienteNombre.toLowerCase().includes(lowerSearch)) || (i.number && i.number.toLowerCase().includes(lowerSearch))); 
         }
         
         if (selectedDateFilter) { 
@@ -507,9 +515,9 @@ export default function App() {
         if (mode === 'collect' && !selectedDateFilter) {
             const groups = {};
             filtered.forEach(item => { 
-                const clientName = item.payee ? item.payee.trim().toUpperCase() : 'SIN NOMBRE'; 
+                const clientName = claveCobro(item); 
                 if (!groups[clientName]) {
-                    groups[clientName] = { key: clientName, label: item.payee, total: 0, items: [], count: 0 }; 
+                    groups[clientName] = { key: clientName, label: nombreCobro(item), total: 0, items: [], count: 0 }; 
                 }
                 const pendingAmount = item.amount - (item.paidAmount || 0); 
                 if (item.status !== 'paid') groups[clientName].total += pendingAmount; 
@@ -569,7 +577,7 @@ export default function App() {
             });
             return { type: 'date-grouped', data: Object.values(groups).sort((a,b) => new Date(a.key) - new Date(b.key)) };
         }
-    }, [payItems, collectItems, walletItems, expenseItems, activeFilter, mode, searchTerm, selectedDateFilter, payTab]);
+    }, [payItems, collectItems, cobrosConCliente, walletItems, expenseItems, activeFilter, mode, searchTerm, selectedDateFilter, payTab]);
 
     // =====================================
     // FUNCIONES DE REPORTES 
@@ -970,6 +978,10 @@ export default function App() {
             subtype: newItem.subtype || 'cheque', category: newItem.category || 'others', status: newItem.status || 'pending', bank: newItem.bank || '' 
         };
         
+        if(mode==='collect'&&newItem.clienteMaestroId){
+            if(!maestroClientes.listo||!maestroClientes.clientes.some(c=>c.id===newItem.clienteMaestroId)){alert('El cliente maestro no está disponible. Revisá la selección antes de guardar.');return;}
+            itemData.clienteMaestroId=newItem.clienteMaestroId;
+        }else if(mode==='collect'&&editingId&&newItem.clienteMaestroId===''){itemData.clienteMaestroId=null;}
         if (editingId) { 
             await updateDoc(doc(db, targetCollection, 'main_list', 'items', editingId), { ...itemData, issueDate: newItem.issueDate, dueDate: newItem.dueDate, monthYear: newItem.monthYear || '' }); 
         } else { 
@@ -1020,6 +1032,7 @@ export default function App() {
             dueDate: item.dueDate || '', 
             amount: item.amount, 
             payee: item.payee, 
+            ...(mode==='collect'&&item.clienteMaestroId?{clienteMaestroId:item.clienteMaestroId}:{}),
             paidAmount: item.paidAmount || 0, 
             subtype: item.subtype || (mode === 'collect' ? 'invoice' : 'cheque'), 
             category: item.category || 'others', 
@@ -1037,6 +1050,23 @@ export default function App() {
         if(!exigirConexion('confirmar un cobro'))return;
         if(!paymentModal.item) return; 
         const item = paymentModal.item;
+        if(item.type==='collect'){
+            if(cobroEnCurso.current||operandoCobro)return;
+            cobroEnCurso.current=true;setOperandoCobro(true);
+            try{
+                const ref=doc(db,'cobros_public_shared','main_list','items',item.id);
+                const fecha=new Date().toISOString();
+                await runTransaction(db,async tx=>{
+                    const s=await tx.get(ref);
+                    if(!s.exists())throw Error('La factura ya no existe.');
+                    tx.update(ref,prepararCobroSeguro(s.data(),item,paymentModal,fecha));
+                });
+                setPaymentModal({isOpen:false,item:null,method:'transfer',proof:'',type:'total',amount:''});
+                solicitarChequeoPush({kind:'cobro',id:String(item.id),action:'payment'});
+            }catch(err){alert('No se pudo confirmar el cobro: '+(err?.message||String(err)));}
+            finally{cobroEnCurso.current=false;setOperandoCobro(false);}
+            return;
+        }
         let collectionName = 'gastos_public_shared'; 
         if(item.type === 'collect') collectionName = 'cobros_public_shared'; 
         if(item.type === 'wallet') collectionName = 'cartera_public_shared';
@@ -1146,6 +1176,38 @@ export default function App() {
         setShowNotifPanel(false);
         if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
     };
+    const crearDesdeAccesoRapido=(accion)=>{
+      if(accion==='quote'){changeMode('quotesPDF');return;}
+      if(accion==='remito'){changeMode('remitos');return;}
+      if(accion==='collect'){
+        changeMode('collect');
+        setNewItem({number:'',issueDate:'',dueDate:'',amount:'',payee:'',paidAmount:0,
+          subtype:'invoice',category:'others',status:'pending',monthYear:'',
+          cashType:'income',bank:'',isRecurring:false,installments:2});
+        setShowAddForm(true);
+        return;
+      }
+      if(accion==='cash'){
+        changeMode('cashbox');
+        setNewItem(prev=>({...prev,amount:'',payee:'',cashType:'income'}));
+        setShowAddForm(true);
+      }
+    };
+    const seleccionarResultadoBusqueda=(item)=>{
+      if(!item)return;
+      if(item.mode==='quotesPDF'){
+        setBusquedaCotizacionExterna({texto:item.clave||item.titulo,version:Date.now()});
+        changeMode('quotesPDF');
+      }else if(item.mode==='collect'){
+        changeMode('collect');
+        setActiveFilter('all');
+        setSelectedDateFilter(null);
+        setSearchTerm(String(item.clave||item.titulo||'').slice(0,140));
+      }else if(item.mode==='pay'){
+        changeMode('pay');
+        setFocoPago(String(item.clave||item.titulo||'').slice(0,140));
+      }
+    };
 
     // La campanita lleva a la sección y, cuando hay una referencia disponible,
     // la busca en el listado correspondiente. No modifica registros financieros.
@@ -1223,7 +1285,7 @@ export default function App() {
         }
         await signOut(auth);
         setUser(null);
-        setMode('collect');
+        setMode('home');
     };
 
     // Mantener el acceso anterior hasta que se aprovisione Firebase y se habilite
@@ -1236,8 +1298,9 @@ export default function App() {
 
     // EL TRUCO 100% PANTALLA COMPLETA: w-full min-h-screen sin límites
     return (
-        <div className={'sii-pro-app w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
+        <div className={'sii-pro-app sii-erp-shell w-full min-h-screen relative pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8'+(sidebarMinimizado?' sii-sidebar-collapsed':'')}>
             <ProWorkspace mode={mode} onNavigate={changeMode} onOpenNotification={abrirDesdeNotificacion}
+               onQuickAction={crearDesdeAccesoRapido} onSelectSearch={seleccionarResultadoBusqueda}
               user={LOGIN_REQUIRED?user:null} onLogout={cerrarSesionSii} online={online}
               collectItems={collectItems} payItems={payItems} pagosAvanzados={pagosAvanzados}
               searchTerm={searchTerm} setSearchTerm={setSearchTerm}
@@ -1252,6 +1315,10 @@ export default function App() {
                 </div>}
                 
                 <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm font-semibold text-slate-600 shadow-sm">Cargando sección de SII PALLETS…</div>}>
+                {/* Inicio gerencial: solo lectura de los registros que la app ya cargó. */}
+                {mode === 'home' && <InicioGestion
+                    collectItems={collectItems} pagosAvanzados={pagosAvanzados}
+                    onNavigate={changeMode} onQuickAction={crearDesdeAccesoRapido} online={online}/>}
                 {/* PORTAL A PANTALLA COMPLETA: APLICACIÓN AVANZADA DE PAGOS */}
                 {mode === 'pay' && (online?
                     <div className="w-full h-[calc(100dvh-190px)] min-h-[320px] md:h-[calc(100vh-140px)] bg-white sm:rounded-2xl shadow-xl overflow-hidden animate-fade-in border-0 sm:border border-gray-200">
@@ -1274,7 +1341,7 @@ export default function App() {
                     </section>
                 )}
 
-                {mode === 'quotesPDF' && <PresupuestosPDF />}
+                {mode === 'quotesPDF' && <PresupuestosPDF externalSearch={busquedaCotizacionExterna}/>}
                 {mode === 'remitos' && <Remitos />}
                 {mode === 'migration' && <TransferenciaFirestore rol="destino" exportarOrigenes={conectarBasesOriginales} />}
 
@@ -1346,7 +1413,9 @@ export default function App() {
                         expandedGroups={expandedGroups}
                         setExpandedGroups={setExpandedGroups}
                         triggerClientReport={triggerClientReport}
-                        collectItems={collectItems}
+                        collectItems={mode==='collect'?cobrosConCliente:collectItems}
+                        maestroClientes={maestroClientes}
+                        online={online}
                         selectedDateFilter={selectedDateFilter}
                         setSelectedDateFilter={setSelectedDateFilter}
                         newBank={newBank}
@@ -1405,7 +1474,7 @@ export default function App() {
                         </div>
                         <div className="mt-6 flex gap-2">
                             <button onClick={() => setPaymentModal({isOpen:false, item:null, method:'transfer', proof:'', type: 'total', amount: ''})} className="flex-1 py-2 border rounded-lg text-gray-500 hover:bg-gray-50 font-bold transition-colors">Cancelar</button>
-                            <button onClick={confirmPaymentAction} className="flex-1 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition-colors">Confirmar</button>
+                            <button onClick={confirmPaymentAction} disabled={operandoCobro} className="flex-1 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition-colors">Confirmar</button>
                         </div>
                     </div>
                 </div>

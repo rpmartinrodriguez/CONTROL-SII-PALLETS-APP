@@ -4,7 +4,7 @@ import { db } from '../firebase';
 import { buscarCotizaciones } from '../utils/busquedaCotizaciones';
 import { solicitarChequeoPush } from '../utils/pushClient';
 import { sinConexion } from '../utils/offlineGuard';
-import { coincideCliente, normalizarBusqueda, ultimoPrecioCliente } from '../utils/clientesPresupuesto';
+import { coincideCliente, normalizarBusqueda, historialPreciosCliente } from '../utils/clientesPresupuesto';
 import { agruparPresupuestosPorCliente, separarPresupuestosPorEstado, estadoGestionPresupuesto, proximoNumeroDisponible, presupuestoCopia } from '../utils/historialPresupuestos';
 import { LOGO_PRESUPUESTO } from '../assets/logoPresupuesto';
 import {
@@ -34,7 +34,7 @@ const input='block w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-whit
 const label='block text-xs font-bold text-slate-600 mb-1';
 const peso = n => pesosPDF(n);
 const userNotice='La numeración es automática y se consulta en la base compartida. Si otro equipo usa el número antes de guardar, se asigna el siguiente disponible.';
-export default function PresupuestosPDF() {
+export default function PresupuestosPDF({externalSearch}) {
   const [quote,setQuote]=useState(initial);
   const envioEnCurso=useRef(false);
   const [editandoNumero,setEditandoNumero]=useState('');
@@ -58,6 +58,13 @@ export default function PresupuestosPDF() {
   const [verificandoNumero,setVerificandoNumero]=useState(false);
   const [resultadoVerificacion,setResultadoVerificacion]=useState('');
   const [mostrarGuardados,setMostrarGuardados]=useState(false);
+  // El buscador global abre la lista existente y aplica la búsqueda local,
+  // sin crear cotizaciones ni duplicar consultas.
+  useEffect(()=>{
+    if(!externalSearch?.texto)return;
+    setBusquedaGuardados(String(externalSearch.texto));
+    setMostrarGuardados(true);
+  },[externalSearch?.version,externalSearch?.texto]);
   const [clienteGuardadoAbierto,setClienteGuardadoAbierto]=useState('');
   const [vistaGuardados,setVistaGuardados]=useState('pendientes');
   const [gestionModal,setGestionModal]=useState(null);
@@ -152,9 +159,10 @@ export default function PresupuestosPDF() {
     requestAnimationFrame(()=>document.getElementById('sii-presupuesto-editor')?.scrollIntoView({behavior:'smooth',block:'start'}));
   };
   const sugeridos=useMemo(()=>clientes.filter(c=>coincideCliente(c,quote.cliente.razonSocial)).slice(0,7),[clientes,quote.cliente.razonSocial]);
-  const preciosPrevios=useMemo(()=>Object.fromEntries(quote.items.map(item=>[
-    item.id,ultimoPrecioCliente(historial,clienteId,item,quote.cliente.razonSocial)
-  ])),[historial,clienteId,quote.items,quote.cliente.razonSocial]);
+  const historicosPrecios=useMemo(()=>Object.fromEntries(quote.items.map(item=>[
+    item.id,historialPreciosCliente(historial,clienteId,item,quote.cliente.razonSocial,editandoNumero)
+  ])),[historial,clienteId,quote.items,quote.cliente.razonSocial,editandoNumero]);
+  const preciosPrevios=useMemo(()=>Object.fromEntries(Object.entries(historicosPrecios).map(([id,h])=>[id,h[0]])),[historicosPrecios]);
   const totals=useMemo(()=>{
     try{return {data:calcularPresupuesto(quote),error:''};}
     catch(e){return {data:null,error:e.message};}
@@ -771,6 +779,17 @@ export default function PresupuestosPDF() {
                 <button type="button" className="bg-white border border-blue-300 text-blue-800 rounded-lg px-3 py-2 text-xs font-bold whitespace-nowrap"
                   onClick={()=>updateLine(row.id,'precioUnitario',String(preciosPrevios[row.id].precioUnitario))}>Usar como referencia</button>
               </div>}
+              {historicosPrecios[row.id]?.length>0&&<details className="border rounded-xl p-3 bg-white text-sm">
+                <summary className="font-bold text-blue-900 cursor-pointer">Historial de precios cotizados ({historicosPrecios[row.id].length})</summary>
+                <p className="text-xs text-slate-500 mt-2">Realizada indica el estado comercial registrado, no una factura ni un cobro. Los precios no se modifican automáticamente.</p>
+                <div className="max-h-64 overflow-y-auto mt-2 divide-y">
+                  {historicosPrecios[row.id].map((h,i)=><div key={String(h.id||h.numero)+'-'+i} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <div><p className="text-xs font-bold">{fechaAR(h.fecha)} · {h.numero}</p><p className="text-xs text-slate-500">{h.estado==='realizado'?'Realizada':'Pendiente'}{h.cuenta?' · Cuenta '+h.cuenta:''}</p></div>
+                    <div className="text-right"><strong>{peso(Math.round(h.precioUnitario*100))}</strong>{h.variacion!==null&&<p className="text-xs text-slate-600">{h.variacion>0?'+':''}{h.variacion.toLocaleString('es-AR',{maximumFractionDigits:2})}% vs. anterior</p>}</div>
+                    <button type="button" className="text-xs font-bold text-blue-800 border rounded-lg px-2 py-1" onClick={()=>updateLine(row.id,'precioUnitario',String(h.precioUnitario))}>Usar</button>
+                  </div>)}
+                </div>
+              </details>}
               <div className="text-right text-sm font-bold text-slate-800">Subtotal: {totals.data?.lineas.find(x=>x.id===row.id) ? peso(totals.data.lineas.find(x=>x.id===row.id).subtotalCentavos) : '—'}</div>
             </div>)}
           </div>

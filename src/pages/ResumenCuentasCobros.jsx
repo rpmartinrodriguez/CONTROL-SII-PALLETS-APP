@@ -10,9 +10,13 @@ const getToday = () => {
 };
 const getFirstOfMonth = () => getToday().slice(0,7)+'-01';
 
-export default function ResumenCuentasCobros({ collectItems = [] }) {
+export default function ResumenCuentasCobros({ collectItems = [], ocultarBoton = false, triggerOpen = 0 }) {
     const [open,setOpen] = useState(false);
     const modalRef = useRef(null);
+    // El mismo informe puede abrirse desde la barra de acciones de Cobranzas.
+    useEffect(()=>{
+        if(triggerOpen>0)setOpen(true);
+    },[triggerOpen]);
 
     useEffect(() => {
         if (!open) return;
@@ -50,7 +54,7 @@ export default function ResumenCuentasCobros({ collectItems = [] }) {
     };
 
     return <>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-5 bg-white rounded-xl shadow-sm border border-emerald-200 p-3">
+        {!ocultarBoton&&<div className="flex flex-wrap items-center justify-between gap-2 mb-5 bg-white rounded-xl shadow-sm border border-emerald-200 p-3">
             <div>
                 <p className="text-xs font-bold text-slate-800">Informe de facturación · Dos cuentas</p>
                 <p className="text-[11px] text-slate-500">Resumen de Cuenta 1 y Cuenta 2 por período</p>
@@ -59,7 +63,7 @@ export default function ResumenCuentasCobros({ collectItems = [] }) {
                 className="inline-flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm transition">
                 <IconPrinter className="w-4 h-4"/> Imprimir resumen
             </button>
-        </div>
+        </div>}
         {open && createPortal(<div className="fixed inset-0 z-[9999] bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false);}}>
             <div role="dialog" aria-modal="true" aria-labelledby="resumen-cobros-title" ref={modalRef} tabIndex={-1}
                 className="w-full max-w-3xl max-h-[min(92dvh,900px)] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden outline-none">
