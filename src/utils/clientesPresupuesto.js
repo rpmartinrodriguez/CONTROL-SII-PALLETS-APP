@@ -8,13 +8,14 @@ export const coincideCliente = (cliente, filtro) => {
   return [cliente.razonSocial, cliente.cuit, cliente.telefono].some(v => normalizarBusqueda(v).includes(q));
 };
 
-export function ultimoPrecioCliente(historial, clienteId, producto, clienteNombre = '') {
-  if (!producto || !(producto.codigo || producto.descripcion) || !(clienteId || clienteNombre)) return null;
+export function historialPreciosCliente(historial, clienteId, producto, clienteNombre = '', excluirNumero = '') {
+  if (!producto || !(producto.codigo || producto.descripcion) || !(clienteId || clienteNombre)) return [];
   const codigo = normalizarBusqueda(producto.codigo);
   const descripcion = normalizarBusqueda(producto.descripcion);
   const nombre = normalizarBusqueda(clienteNombre);
   const candidatos = [];
   for (const presupuesto of historial || []) {
+    if(excluirNumero&&presupuesto.numero===excluirNumero)continue;
     const mismoCliente = clienteId
       ? presupuesto.clienteId === clienteId
       : normalizarBusqueda(presupuesto.cliente?.razonSocial) === nombre;
@@ -25,8 +26,9 @@ export function ultimoPrecioCliente(historial, clienteId, producto, clienteNombr
       // Código identificado primero; cuando falta se usa la descripción exacta.
       const coincide = codigo && codigoItem ? codigo === codigoItem : descripcion && descripcionItem && descripcion === descripcionItem;
       if (!coincide) continue;
+      if(item.precioUnitario==null||String(item.precioUnitario).trim()==='')continue;
       const precio = Number(item.precioUnitario);
-      if (!Number.isFinite(precio)) continue;
+      if (!Number.isFinite(precio)||precio<0) continue;
       candidatos.push({
         precioUnitario: precio,
         numero: presupuesto.numero,
@@ -34,7 +36,9 @@ export function ultimoPrecioCliente(historial, clienteId, producto, clienteNombr
         descripcion: item.descripcion,
         codigo: item.codigo,
         fechaGuardado: presupuesto.guardadoEn?.seconds || 0,
-        id: presupuesto.id
+        id: presupuesto.id,
+        estado: presupuesto.estadoGestion==='realizado'?'realizado':'pendiente',
+        cuenta: presupuesto.cuenta||''
       });
     }
   }
@@ -43,5 +47,9 @@ export function ultimoPrecioCliente(historial, clienteId, producto, clienteNombr
     b.fechaGuardado - a.fechaGuardado ||
     String(b.numero || '').localeCompare(String(a.numero || ''))
   );
-  return candidatos[0] || null;
+  return candidatos.map((p,i)=>({...p,variacion:candidatos[i+1]?.precioUnitario>0?(p.precioUnitario/candidatos[i+1].precioUnitario-1)*100:null}));
+}
+
+export function ultimoPrecioCliente(historial,clienteId,producto,clienteNombre='',excluirNumero=''){
+  return historialPreciosCliente(historial,clienteId,producto,clienteNombre,excluirNumero)[0]||null;
 }
