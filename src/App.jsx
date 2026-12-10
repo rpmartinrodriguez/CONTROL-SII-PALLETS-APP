@@ -17,6 +17,8 @@ import { desvincularPushDeEsteEquipo, reconectarPushSiAutorizado } from './compo
 import { exportarExcelCategorias, exportarPdfCategorias } from './pages/ExportarCategoriasPagos';
 import { categoriasPagos } from './utils/balanceSemanal';
 import { usePagosReales } from './hooks/usePagosReales';
+import useClientesMaestros from './hooks/useClientesMaestros';
+import {claveCobro,nombreCobro} from './utils/clientesMaestros';
 // Vistas pesadas: se descargan sólo al ingresar en el módulo.
 const Pallets = lazy(() => import('./pages/Pallets'));
 const Caja = lazy(() => import('./pages/Caja'));
@@ -65,6 +67,8 @@ export default function App() {
     const pagosIframeRef = useRef(null); 
     const [payItems, setPayItems] = useState([]); 
     const [collectItems, setCollectItems] = useState([]);
+    const maestroClientes=useClientesMaestros(user,collectItems);
+    const cobrosConCliente=maestroClientes.proyectados;
     const [walletItems, setWalletItems] = useState([]);
     const [expenseItems, setExpenseItems] = useState([]);
     const [cashItems, setCashItems] = useState([]); 
@@ -479,7 +483,7 @@ export default function App() {
         if (mode === 'balance' && selectedDateFilter) { 
             items = [...payItems, ...collectItems, ...walletItems, ...expenseItems]; 
         } else if (mode === 'collect') { 
-            items = collectItems; 
+            items = cobrosConCliente; 
         } else if (mode === 'wallet') { 
             items = walletItems; 
         } else if (mode === 'expenses') { 
@@ -488,7 +492,7 @@ export default function App() {
         
         if (searchTerm) { 
             const lowerSearch = searchTerm.toLowerCase(); 
-            items = items.filter(i => (i.payee && i.payee.toLowerCase().includes(lowerSearch)) || (i.number && i.number.toLowerCase().includes(lowerSearch))); 
+            items = items.filter(i => (i.payee && i.payee.toLowerCase().includes(lowerSearch)) || (i._siiClienteNombre && i._siiClienteNombre.toLowerCase().includes(lowerSearch)) || (i.number && i.number.toLowerCase().includes(lowerSearch))); 
         }
         
         if (selectedDateFilter) { 
@@ -509,9 +513,9 @@ export default function App() {
         if (mode === 'collect' && !selectedDateFilter) {
             const groups = {};
             filtered.forEach(item => { 
-                const clientName = item.payee ? item.payee.trim().toUpperCase() : 'SIN NOMBRE'; 
+                const clientName = claveCobro(item); 
                 if (!groups[clientName]) {
-                    groups[clientName] = { key: clientName, label: item.payee, total: 0, items: [], count: 0 }; 
+                    groups[clientName] = { key: clientName, label: nombreCobro(item), total: 0, items: [], count: 0 }; 
                 }
                 const pendingAmount = item.amount - (item.paidAmount || 0); 
                 if (item.status !== 'paid') groups[clientName].total += pendingAmount; 
@@ -571,7 +575,7 @@ export default function App() {
             });
             return { type: 'date-grouped', data: Object.values(groups).sort((a,b) => new Date(a.key) - new Date(b.key)) };
         }
-    }, [payItems, collectItems, walletItems, expenseItems, activeFilter, mode, searchTerm, selectedDateFilter, payTab]);
+    }, [payItems, collectItems, cobrosConCliente, walletItems, expenseItems, activeFilter, mode, searchTerm, selectedDateFilter, payTab]);
 
     // =====================================
     // FUNCIONES DE REPORTES 
@@ -972,6 +976,10 @@ export default function App() {
             subtype: newItem.subtype || 'cheque', category: newItem.category || 'others', status: newItem.status || 'pending', bank: newItem.bank || '' 
         };
         
+        if(mode==='collect'&&newItem.clienteMaestroId){
+            if(!maestroClientes.listo||!maestroClientes.clientes.some(c=>c.id===newItem.clienteMaestroId)){alert('El cliente maestro no está disponible. Revisá la selección antes de guardar.');return;}
+            itemData.clienteMaestroId=newItem.clienteMaestroId;
+        }else if(mode==='collect'&&editingId&&newItem.clienteMaestroId===''){itemData.clienteMaestroId=null;}
         if (editingId) { 
             await updateDoc(doc(db, targetCollection, 'main_list', 'items', editingId), { ...itemData, issueDate: newItem.issueDate, dueDate: newItem.dueDate, monthYear: newItem.monthYear || '' }); 
         } else { 
@@ -1022,6 +1030,7 @@ export default function App() {
             dueDate: item.dueDate || '', 
             amount: item.amount, 
             payee: item.payee, 
+            ...(mode==='collect'&&item.clienteMaestroId?{clienteMaestroId:item.clienteMaestroId}:{}),
             paidAmount: item.paidAmount || 0, 
             subtype: item.subtype || (mode === 'collect' ? 'invoice' : 'cheque'), 
             category: item.category || 'others', 
@@ -1385,7 +1394,8 @@ export default function App() {
                         expandedGroups={expandedGroups}
                         setExpandedGroups={setExpandedGroups}
                         triggerClientReport={triggerClientReport}
-                        collectItems={collectItems}
+                        collectItems={mode==='collect'?cobrosConCliente:collectItems}
+                        maestroClientes={maestroClientes}
                         online={online}
                         selectedDateFilter={selectedDateFilter}
                         setSelectedDateFilter={setSelectedDateFilter}

@@ -1,5 +1,6 @@
 import {diasDeAtraso,hoyArgentinaISO} from './saldosCuentasCorrientes.js';
 import {nombreMedioCobro} from './gestionarCobros.js';
+import {claveCobro,nombreCobro,claveGrupo} from './clientesMaestros.js';
 
 // Solo lectura. No sustituye el libro contable ni el motor de cobranza.
 const centavos=n=>Math.round((Number(n)||0)*100);
@@ -30,11 +31,11 @@ const auditoriaCobros=item=>({
     }))
 });
 export function crearFichaClienteCobros(comprobantes=[],clave='',hoy=hoyArgentinaISO()){
-  const key=claveClienteCobros(clave);
-  const items=comprobantes.filter(i=>i&&claveClienteCobros(i.payee)===key);
+  const key=claveGrupo(clave);
+  const items=comprobantes.filter(i=>i&&claveCobro(i)===key);
   if(!items.length)return null;
   const resumen={
-    key,nombre:String(items.find(i=>i.payee)?.payee||'SIN NOMBRE').trim(),
+    key,nombre:nombreCobro(items[0]),
     totalCentavos:0,cobradoRegistradoCentavos:0,saldoCentavos:0,vencidoCentavos:0,
     pendientes:0,parciales:0,pagadas:0,vencidas:0,porVencer:0,sinFecha:0,
     documentos:[]
@@ -85,12 +86,12 @@ export function filtrarClientesCobros(grupos=[],comprobantes=[],vista='todas',ho
   const fichas=new Map();
   for(const i of comprobantes){
     if(!i)continue;
-    const k=claveClienteCobros(i.payee);
+    const k=claveCobro(i);
     if(!fichas.has(k))fichas.set(k,[]);
     fichas.get(k).push(i);
   }
   return grupos.filter(grupo=>{
-    const key=claveClienteCobros(grupo.key);
+    const key=claveGrupo(grupo.key);
     const items=fichas.get(key)||[];
     const f=crearFichaClienteCobros(items,key,hoy);
     if(!f)return false;

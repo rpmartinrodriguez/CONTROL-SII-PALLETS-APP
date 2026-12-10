@@ -1,5 +1,6 @@
 import {escapeHtml} from './resumenCuentasCobros.js';
 import {nombreMedioCobro} from './gestionarCobros.js';
+import {claveCobro,nombreCobro} from './clientesMaestros.js';
 
 // Un único informe con cuentas independientes por cliente.
 // Datos ya cargados en Cobros: no genera nuevas lecturas de Firebase.
@@ -76,8 +77,8 @@ export function resumirSaldosCuentasCorrientes(items=[]){
     const original=cents(item.amount),abonado=cents(item.paidAmount);
     const pendiente=Math.max(0,original-abonado);
     if(pendiente<=0)continue;
-    const nombre=String(item.payee||'').trim()||'SIN NOMBRE';
-    const key=nombre.replace(/\s+/g,' ').toLocaleUpperCase('es-AR');
+    const nombre=nombreCobro(item);
+    const key=item._siiClienteId?claveCobro(item):nombre.replace(/\s+/g,' ').toLocaleUpperCase('es-AR');
     if(!clientes.has(key))clientes.set(key,{
       cliente:nombre,comprobantes:0,originalCentavos:0,abonadoCentavos:0,
       saldoCentavos:0,facturas:[]

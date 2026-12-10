@@ -11,13 +11,14 @@ import { handleReportAction } from '../utils/helpers';
 import { resumirVencimientosCliente } from '../utils/presentacionCobranzas';
 import {crearFichaClienteCobros,filtrarClientesCobros,VISTAS_COBRANZAS,VISTA_COBRANZAS_KEY} from '../utils/fichaCobranzas';
 import FichaCobranzas360 from '../components/FichaCobranzas360';
+import VincularClientes from '../components/VincularClientes';
 
 export default function Movimientos({
     mode, theme, payTab, setPayTab, totalRealizados, balanceData, dashboardData, activeFilter, setActiveFilter,
     triggerMainReport, showAddForm, setShowAddForm, setEditingId, editingId, newItem, setNewItem, handleAdd, banks,
     uniqueClients, getDays, markFullPayment, markPartialPayment, setHistoryModal, anularCobro, operandoCobro, avisoCobro, deleteItem, handleEdit,
     groupedView, expandedGroups, setExpandedGroups, triggerClientReport, selectedDateFilter, setSelectedDateFilter,
-    newBank, setNewBank, addBank, deleteBank, collectItems = [],online=true
+    newBank, setNewBank, addBank, deleteBank, collectItems = [],maestroClientes,online=true
 }) {
     // Nuevo estado local para controlar qué cliente tiene su "Historial de Pagadas" abierto
     const [expandedHistory, setExpandedHistory] = useState({});
@@ -262,6 +263,7 @@ export default function Movimientos({
                           <small>{showAddForm?'Cerrar formulario':'Cargar comprobante o cobro'}</small></span>
                     </button>
                 </div>
+                {maestroClientes&&<VincularClientes items={collectItems} maestro={maestroClientes} online={online}/>}
                 <ResumenCuentasCobros collectItems={collectItems}
                   ocultarBoton triggerOpen={abrirInformeCuentas}/>
             </section>}
@@ -427,6 +429,17 @@ export default function Movimientos({
                                     onChange={e=>setNewItem({...newItem, payee:e.target.value})} 
                                     required 
                                 />
+                                {mode==='collect'&&maestroClientes&&<label className="block mt-2">
+                                    <span className="text-xs font-bold text-slate-600">Cliente de la base central</span>
+                                    <select aria-label="Cliente de la base central" disabled={!maestroClientes.listo||!online} value={newItem.clienteMaestroId||''}
+                                        onChange={e=>{const id=e.target.value;const c=maestroClientes.clientes.find(x=>x.id===id);setNewItem(v=>({...v,clienteMaestroId:id,payee:editingId?v.payee:(c?.razonSocial||v.payee)}));}}
+                                        className="w-full p-2 border rounded-lg text-sm bg-white mt-1">
+                                        <option value="">Sin selección explícita</option>
+                                        {newItem.clienteMaestroId&&!maestroClientes.clientes.some(c=>c.id===newItem.clienteMaestroId)&&<option value={newItem.clienteMaestroId}>Cliente no disponible</option>}
+                                        {maestroClientes.clientes.map(c=><option key={c.id} value={c.id}>{c.razonSocial}{c.cuit?' · '+c.cuit:''}</option>)}
+                                    </select>
+                                    <span className="text-[11px] text-slate-500">Al editar, se conserva el nombre original. Para nuevos registros elegí el cliente de la lista.</span>
+                                </label>}
                                 {mode === 'collect' && (
                                     <datalist id="clientsSuggestions">
                                         {uniqueClients.map(client => (
