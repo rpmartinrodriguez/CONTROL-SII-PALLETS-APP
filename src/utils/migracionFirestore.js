@@ -1,6 +1,6 @@
 import {
   Bytes, DocumentReference, GeoPoint, Timestamp, collection, doc, documentId,
-  getDoc, getDocs, limit, orderBy, query, runTransaction, startAfter
+  getDoc, getDocs, getDocsFromServer, limit, orderBy, query, runTransaction, startAfter
 } from 'firebase/firestore';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
@@ -20,6 +20,8 @@ const RUTAS_PRINCIPAL = [
   'config_sii'
 ];
 const RUTAS_PAGOS = ['finanzas'];
+// Rutas de la base ACTUAL: no se añaden al flujo de migración de los orígenes.
+export const RUTAS_RESPALDO_ACTUAL=Object.freeze([...RUTAS_PRINCIPAL,...RUTAS_PAGOS,'clientes_presupuestos_sii','historial_presupuestos_sii']);
 export const COLECCIONES_INCLUIDAS = Object.freeze({
   principal: RUTAS_PRINCIPAL,
   pagos: RUTAS_PAGOS
@@ -68,14 +70,14 @@ const firmaSHA256 = async texto => {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
 };
 
-async function documentosDeRutas(db, rutas, informar, etiqueta) {
+async function documentosDeRutas(db, rutas, informar, etiqueta, leer=getDocs) {
   const documentos = [], vistos = new Set();
   for (const ruta of rutas) {
     let ultimo = null;
     while (true) {
       const argumentos = [orderBy(documentId()), limit(200)];
       if (ultimo) argumentos.push(startAfter(ultimo));
-      const pagina = await getDocs(query(collection(db, ruta), ...argumentos));
+      const pagina = await leer(query(collection(db, ruta), ...argumentos));
       for (const item of pagina.docs) {
         if (vistos.has(item.ref.path)) throw new Error('Documento repetido en la exportación: ' + item.ref.path);
         vistos.add(item.ref.path);
@@ -120,6 +122,19 @@ export async function crearRespaldo(mainDb, pagosDb, informar = () => {}) {
   entradas['manifiesto.json'] = strToU8(JSON.stringify(manifest, null, 2));
   informar('Generando archivo ZIP con las dos bases...');
   return { bytes: zipSync(entradas, { level: 6 }), manifest };
+}
+
+// Exportación de consulta, deliberadamente separada de la restauración histórica.
+export async function crearRespaldoActual(db,informar=()=>{}){
+ if(db?.app?.options?.projectId!==FIREBASE_DESTINO)throw Error('La base no es sii-pallets-app. Descarga cancelada.');
+ const inicio=new Date().toISOString();
+ const documentos=await documentosDeRutas(db,RUTAS_RESPALDO_ACTUAL,informar,'Firebase actual',getDocsFromServer);
+ if(!documentos.length)throw Error('No se encontraron documentos. No se generó un respaldo vacío.');
+ const datos=JSON.stringify({proyecto:FIREBASE_DESTINO,documentos});
+ const manifest={formato:'SII-PALLETS-EXPORTACION-ACTUAL-v1',proyecto:FIREBASE_DESTINO,inicio,fin:new Date().toISOString(),
+   rutas:RUTAS_RESPALDO_ACTUAL,cantidad:documentos.length,colecciones:resumen(documentos),sha256:await firmaSHA256(datos),
+   nota:'Exportación de solo lectura de rutas declaradas. No es una instantánea atómica. No incluye Auth, reglas, índices, Storage ni colecciones no declaradas. No se restaura con el importador histórico.'};
+ return {bytes:zipSync({'datos-actuales.json':strToU8(datos),'manifiesto.json':strToU8(JSON.stringify(manifest,null,2))},{level:6}),manifest};
 }
 
 function rutaValida(proyecto, ruta) {

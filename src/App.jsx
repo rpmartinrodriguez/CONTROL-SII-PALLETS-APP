@@ -19,6 +19,7 @@ import { categoriasPagos } from './utils/balanceSemanal';
 import { usePagosReales } from './hooks/usePagosReales';
 import useClientesMaestros from './hooks/useClientesMaestros';
 import {claveCobro,nombreCobro} from './utils/clientesMaestros';
+import {prepararCobroSeguro} from './utils/cobroSeguro';
 // Vistas pesadas: se descargan sólo al ingresar en el módulo.
 const Pallets = lazy(() => import('./pages/Pallets'));
 const Caja = lazy(() => import('./pages/Caja'));
@@ -69,6 +70,7 @@ export default function App() {
     const [collectItems, setCollectItems] = useState([]);
     const maestroClientes=useClientesMaestros(user,collectItems);
     const cobrosConCliente=maestroClientes.proyectados;
+    const cobroEnCurso=useRef(false);
     const [walletItems, setWalletItems] = useState([]);
     const [expenseItems, setExpenseItems] = useState([]);
     const [cashItems, setCashItems] = useState([]); 
@@ -1048,6 +1050,23 @@ export default function App() {
         if(!exigirConexion('confirmar un cobro'))return;
         if(!paymentModal.item) return; 
         const item = paymentModal.item;
+        if(item.type==='collect'){
+            if(cobroEnCurso.current||operandoCobro)return;
+            cobroEnCurso.current=true;setOperandoCobro(true);
+            try{
+                const ref=doc(db,'cobros_public_shared','main_list','items',item.id);
+                const fecha=new Date().toISOString();
+                await runTransaction(db,async tx=>{
+                    const s=await tx.get(ref);
+                    if(!s.exists())throw Error('La factura ya no existe.');
+                    tx.update(ref,prepararCobroSeguro(s.data(),item,paymentModal,fecha));
+                });
+                setPaymentModal({isOpen:false,item:null,method:'transfer',proof:'',type:'total',amount:''});
+                solicitarChequeoPush({kind:'cobro',id:String(item.id),action:'payment'});
+            }catch(err){alert('No se pudo confirmar el cobro: '+(err?.message||String(err)));}
+            finally{cobroEnCurso.current=false;setOperandoCobro(false);}
+            return;
+        }
         let collectionName = 'gastos_public_shared'; 
         if(item.type === 'collect') collectionName = 'cobros_public_shared'; 
         if(item.type === 'wallet') collectionName = 'cartera_public_shared';
@@ -1455,7 +1474,7 @@ export default function App() {
                         </div>
                         <div className="mt-6 flex gap-2">
                             <button onClick={() => setPaymentModal({isOpen:false, item:null, method:'transfer', proof:'', type: 'total', amount: ''})} className="flex-1 py-2 border rounded-lg text-gray-500 hover:bg-gray-50 font-bold transition-colors">Cancelar</button>
-                            <button onClick={confirmPaymentAction} className="flex-1 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition-colors">Confirmar</button>
+                            <button onClick={confirmPaymentAction} disabled={operandoCobro} className="flex-1 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition-colors">Confirmar</button>
                         </div>
                     </div>
                 </div>

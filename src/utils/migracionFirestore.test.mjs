@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Timestamp, GeoPoint, Bytes } from 'firebase/firestore';
-import { codificarValor, ARCHIVO_FORMATO, COLECCIONES_INCLUIDAS } from './migracionFirestore.js';
+import { codificarValor, ARCHIVO_FORMATO, COLECCIONES_INCLUIDAS, RUTAS_RESPALDO_ACTUAL } from './migracionFirestore.js';
 
 test('codifica y distingue tipos y mapas sin perder nanosegundos ni bytes', () => {
   const data = {
@@ -26,4 +26,10 @@ test('el respaldo cubre las colecciones principales conocidas y finanzas', () =>
   assert.ok(COLECCIONES_INCLUIDAS.principal.includes('presupuestos_sii/main_list/items'));
   assert.ok(COLECCIONES_INCLUIDAS.principal.includes('caja_public_shared/main_list/items'));
   assert.deepEqual(COLECCIONES_INCLUIDAS.pagos, ['finanzas']);
+});
+
+test('el respaldo actual incluye clientes, cotizaciones, configuración y pagos sin alterar las rutas de origen',()=>{
+ for(const ruta of ['clientes_presupuestos_sii','historial_presupuestos_sii','config_sii','finanzas','cobros_public_shared/main_list/items'])assert.ok(RUTAS_RESPALDO_ACTUAL.includes(ruta));
+ assert.ok(!COLECCIONES_INCLUIDAS.principal.includes('clientes_presupuestos_sii'));
+ assert.equal(new Set(RUTAS_RESPALDO_ACTUAL).size,RUTAS_RESPALDO_ACTUAL.length);
 });

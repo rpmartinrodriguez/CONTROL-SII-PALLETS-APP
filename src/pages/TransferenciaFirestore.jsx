@@ -3,7 +3,7 @@ import { verificarMigracionEnVivo } from '../utils/verificarMigracion';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from '../firebase';
 import {
-  abrirRespaldo, contarRespaldo, crearRespaldo, importarRespaldo, inspeccionarDestino,
+  abrirRespaldo, contarRespaldo, crearRespaldo, crearRespaldoActual, importarRespaldo, inspeccionarDestino,
   FIREBASE_DESTINO, FIREBASE_ORIGEN, FIREBASE_PAGOS, COLECCIONES_INCLUIDAS
 } from '../utils/migracionFirestore';
 
@@ -59,6 +59,20 @@ export default function TransferenciaFirestore({ rol, pagosDb, exportarOrigenes 
     } finally {
       setOcupado(false);
     }
+  };
+
+  const descargarActual = async () => {
+    if(ocupado||!sesion)return;
+    if(!window.confirm('Guardar una copia privada de los datos actuales? No se modifica Firebase. Evitá registrar operaciones mientras se genera.'))return;
+    setOcupado(true);setError('');setResultado(null);setEstado('Leyendo los registros actuales desde el servidor...');
+    try{
+      const {bytes,manifest}=await crearRespaldoActual(db,setEstado);
+      const url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
+      const a=document.createElement('a');a.href=url;a.download='SII_PALLETS_BASE_ACTUAL_'+new Date().toISOString().slice(0,10)+'.zip';
+      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      setEstado('ZIP actual generado: '+manifest.cantidad+' documentos. Guardalo en una ubicación privada y verificá su descarga.');
+    }catch(err){setError(err?.message||String(err));setEstado('No se generó el respaldo actual.');}
+    finally{setOcupado(false);}
   };
 
   const seleccionarArchivo = async e => {
@@ -163,6 +177,12 @@ export default function TransferenciaFirestore({ rol, pagosDb, exportarOrigenes 
         </div>
         <p className="text-sm font-semibold">{sesion ? '✓ Sesión Firebase activa (sin ingresar usuario y contraseña)' : 'Conectando sesión anónima de Firebase...'}</p>
       </div>
+
+      {!esOrigen&&<div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-7 space-y-3">
+        <h3 className="font-bold text-lg">Respaldo de la base actual</h3>
+        <p className="text-sm text-slate-600">Incluye las rutas financieras conocidas, clientes, cotizaciones, configuración y vínculos de Cobranzas del Firebase actual. Solo lectura desde el servidor. No es una instantánea atómica ni incluye reglas, Auth, Storage o rutas desconocidas. No usar el importador histórico para este archivo.</p>
+        <button type="button" className={boton+' bg-blue-800 text-white w-full sm:w-auto'} disabled={ocupado||!sesion} onClick={descargarActual}>Descargar ZIP de la base actual</button>
+      </div>}
 
       {esOrigen || exportarOrigenes ? (
         <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-7 space-y-4">
