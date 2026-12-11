@@ -12,6 +12,7 @@ import { resumirVencimientosCliente } from '../utils/presentacionCobranzas';
 import {crearFichaClienteCobros,filtrarClientesCobros,VISTAS_COBRANZAS,VISTA_COBRANZAS_KEY} from '../utils/fichaCobranzas';
 import FichaCobranzas360 from '../components/FichaCobranzas360';
 import VincularClientes from '../components/VincularClientes';
+import {nombreMedioCobro} from '../utils/gestionarCobros';
 
 export default function Movimientos({
     mode, theme, payTab, setPayTab, totalRealizados, balanceData, dashboardData, activeFilter, setActiveFilter,
@@ -181,7 +182,7 @@ export default function Movimientos({
                         <p className="text-[9px] font-bold text-gray-500 uppercase mb-1">Detalle de Cancelaciones Parciales:</p>
                         {item.paymentHistory.map((h, i) => (
                             <div key={i} className="flex justify-between items-center text-[10px] text-gray-600 py-0.5 px-1 hover:bg-gray-100 rounded">
-                                <span>{new Date(h.date).toLocaleDateString('es-AR')} • Medio: {h.method.toUpperCase()} {h.proof ? `(Ref: ${h.proof})` : ''}</span>
+                                <span>{new Date(h.date).toLocaleDateString('es-AR')} • Medio: {nombreMedioCobro(h.method)} {h.proof ? `(Ref: ${h.proof})` : ''}</span>
                                 <span className="font-bold text-green-600">{formatMoney(h.amount)}</span>
                             </div>
                         ))}

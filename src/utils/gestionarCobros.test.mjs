@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {anularCobrosDeFactura,corregirMedioCobro,nombreMedioCobro} from './gestionarCobros.js';
+import {anularCobrosDeFactura,corregirMedioCobro,nombreMedioCobro,agregarMedioManual,mediosDisponibles,esMedioCobroValido} from './gestionarCobros.js';
 
 const factura=()=>({
   id:'invoice-9',type:'collect',status:'paid',amount:1200,paidAmount:1200,
@@ -48,4 +48,19 @@ test('no cambia un cobro modificado desde otro dispositivo',()=>{
   assert.throws(()=>corregirMedioCobro(other,0,old.paymentHistory[0],{method:'cheque',proof:''}),/otro equipo/);
   assert.throws(()=>corregirMedioCobro(old,4,old.paymentHistory[0],{method:'cash'}),/ya no existe/);
   assert.throws(()=>corregirMedioCobro(old,0,old.paymentHistory[0],{method:'other'}),/válido/);
+});
+
+test('Retenciones y medios manuales conservan nombre histórico y evitan duplicados',()=>{
+ assert.equal(nombreMedioCobro('retenciones'),'Retenciones');
+ assert.equal(agregarMedioManual([],' retenciones ').id,'retenciones');
+ const a=agregarMedioManual([],'  Compensación   comercial ');
+ assert.equal(a.id,'manual:Compensación comercial');assert.equal(a.cambio,true);
+ const b=agregarMedioManual(a.manuales,'COMPENSACION COMERCIAL');
+ assert.equal(b.id,a.id);assert.equal(b.cambio,false);
+ assert.equal(nombreMedioCobro(a.id),'Compensación comercial');
+ assert.equal(mediosDisponibles(a.manuales).length,6);
+ assert.ok(esMedioCobroValido(a.id));assert.ok(!esMedioCobroValido('other'));
+ const original=factura(),cambio=corregirMedioCobro(original,0,original.paymentHistory[0],{method:a.id,proof:'R'});
+ assert.equal(cambio.paymentHistory[0].method,a.id);assert.equal(cambio.paymentHistory[0].amount,500);
+ assert.throws(()=>agregarMedioManual([],'  '),/válido/);
 });
