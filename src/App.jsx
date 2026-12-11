@@ -1,7 +1,7 @@
 // Archivo: src/App.jsx
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { onAuthStateChanged, signInAnonymously, signOut } from "firebase/auth";
-import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, setDoc, runTransaction } from "firebase/firestore";
+import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, setDoc, runTransaction, getDocFromServer } from "firebase/firestore";
 import { auth, db } from './firebase';
 import { getDays, formatMoney, formatDate, getTheme, handleReportAction, getCategoryLabel, getCategoryColor } from './utils/helpers';
 import { 
@@ -20,6 +20,8 @@ import { usePagosReales } from './hooks/usePagosReales';
 import useClientesMaestros from './hooks/useClientesMaestros';
 import {claveCobro,nombreCobro} from './utils/clientesMaestros';
 import {prepararCobroSeguro} from './utils/cobroSeguro';
+import useMediosCobro from './hooks/useMediosCobro';
+import SelectorMedioCobro from './components/SelectorMedioCobro';
 // Vistas pesadas: se descargan sólo al ingresar en el módulo.
 const Pallets = lazy(() => import('./pages/Pallets'));
 const Caja = lazy(() => import('./pages/Caja'));
@@ -33,7 +35,7 @@ const TransferenciaFirestore = lazy(() => import('./pages/TransferenciaFirestore
 import { conectarBasesOriginales } from './utils/conectarFirebaseOriginales';
 import { solicitarChequeoPush } from './utils/pushClient';
 import { exigirConexion } from './utils/offlineGuard';
-import { anularCobrosDeFactura, corregirMedioCobro, MEDIOS_COBRO, nombreMedioCobro } from './utils/gestionarCobros';
+import { anularCobrosDeFactura, corregirMedioCobro, nombreMedioCobro } from './utils/gestionarCobros';
 import { abrirVisorImpresion } from './utils/visorImpresion';
 
 const LOGIN_REQUIRED=import.meta.env.VITE_SII_LOGIN_REQUIRED==='true';
@@ -71,6 +73,8 @@ export default function App() {
     const maestroClientes=useClientesMaestros(user,collectItems);
     const cobrosConCliente=maestroClientes.proyectados;
     const cobroEnCurso=useRef(false);
+    const aperturaCobro=useRef(false);
+    const catalogoMedios=useMediosCobro(user);
     const [walletItems, setWalletItems] = useState([]);
     const [expenseItems, setExpenseItems] = useState([]);
     const [cashItems, setCashItems] = useState([]); 
@@ -1154,8 +1158,23 @@ export default function App() {
         ?collectItems.find(x=>x.id===historyModal.item.id)||historyModal.item
         :historyModal.item;
 
-    const markFullPaymentAction = async (item) => { setPaymentModal({ isOpen: true, item: item, method: 'transfer', proof: '', type: 'total', amount: '' }); };
-    const markPartialPaymentAction = async (item) => { setPaymentModal({ isOpen: true, item: item, method: 'transfer', proof: '', type: 'partial', amount: '' }); };
+    // Abrir con el saldo confirmado por el servidor, incluso justo después de un parcial.
+    const abrirFormularioCobro = async (item,type) => {
+        if(item.type!=='collect'){setPaymentModal({isOpen:true,item,method:'transfer',proof:'',type,amount:''});return;}
+        if(aperturaCobro.current||cobroEnCurso.current||operandoCobro||!exigirConexion('consultar el saldo de la factura'))return;
+        aperturaCobro.current=true;
+        try{
+            const snapshot=await getDocFromServer(doc(db,'cobros_public_shared','main_list','items',item.id));
+            if(!snapshot.exists()||snapshot.metadata.hasPendingWrites)throw Error('No se pudo confirmar el estado actual de la factura.');
+            const data=snapshot.data();
+            const vigente={...data,id:snapshot.id,type:'collect',dueDate:data.dueDate||data.date,subtype:data.subtype||'invoice'};
+            if(vigente.status==='paid'||Math.round(Number(vigente.amount)*100)<=Math.round(Number(vigente.paidAmount||0)*100))throw Error('Esta factura ya no tiene saldo pendiente.');
+            setPaymentModal({isOpen:true,item:vigente,method:'transfer',proof:'',type,amount:''});
+        }catch(err){alert('No se pudo abrir el cobro: '+(err?.message||String(err)));}
+        finally{aperturaCobro.current=false;}
+    };
+    const markFullPaymentAction = item=>abrirFormularioCobro(item,'total');
+    const markPartialPaymentAction = item=>abrirFormularioCobro(item,'partial');
     
     const deleteItemAction = async (item) => {
         if(!exigirConexion('eliminar un movimiento'))return;
@@ -1431,7 +1450,7 @@ export default function App() {
             {/* MODALES GLOBALES */}
             {paymentModal.isOpen && (
                 <div className="fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-fade-in">
+                    <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm max-h-[90dvh] overflow-y-auto animate-fade-in">
                         <h3 className="text-lg font-bold text-gray-800 mb-4">Confirmar {paymentModal.item.type === 'collect' ? 'Cobro' : 'Pago'}</h3>
                         <div className="bg-gray-50 p-3 rounded-lg mb-4 text-sm text-gray-600">
                             <p><strong>{paymentModal.item.payee}</strong></p>
@@ -1460,12 +1479,14 @@ export default function App() {
                             )}
                             <div>
                                 <label className="text-xs text-gray-500 block mb-1">Medio</label>
+                                {paymentModal.item.type==='collect'?<SelectorMedioCobro valor={paymentModal.method} catalogo={catalogoMedios} disabled={operandoCobro}
+                                    onChange={method=>setPaymentModal(v=>({...v,method}))}/>:
                                 <select className="w-full p-2 border rounded-lg bg-white focus:ring-2 focus:ring-blue-500 outline-none" value={paymentModal.method} onChange={e => setPaymentModal({...paymentModal, method: e.target.value})}>
                                     <option value="transfer">Transferencia</option>
                                     <option value="cheque">Cheque</option>
                                     <option value="echeq">E-Cheq</option>
                                     <option value="cash">Efectivo</option>
-                                </select>
+                                </select>}
                             </div>
                             <div>
                                 <label className="text-xs text-gray-500 block mb-1">Nº Comprobante / Nota</label>
@@ -1543,12 +1564,10 @@ export default function App() {
                         <p className="text-sm text-slate-600 mt-1">{edicionCobro.payee} · Factura {edicionCobro.numero}</p>
                         <p className="text-xs text-slate-500 mt-1">Importe original: {formatMoney(edicionCobro.anterior.amount)} · No se modifica el saldo.</p>
                     </div>
-                    <label className="block text-sm font-bold text-slate-700">Medio de cobro
-                        <select value={edicionCobro.method} onChange={e=>setEdicionCobro(v=>({...v,method:e.target.value}))}
-                            className="block w-full mt-2 bg-white rounded-xl border border-slate-300 p-3">
-                            {MEDIOS_COBRO.map(m=><option key={m.id} value={m.id}>{m.nombre}</option>)}
-                        </select>
-                    </label>
+                    <div className="space-y-2"><p className="text-sm font-bold text-slate-700">Medio de cobro</p>
+                        <SelectorMedioCobro valor={edicionCobro.method} catalogo={catalogoMedios} disabled={operandoCobro}
+                            onChange={method=>setEdicionCobro(v=>v?({...v,method}):v)}/>
+                    </div>
                     <label className="block text-sm font-bold text-slate-700">N.º de comprobante / Nota (opcional)
                         <input type="text" maxLength={180} value={edicionCobro.proof}
                             onChange={e=>setEdicionCobro(v=>({...v,proof:e.target.value}))}
