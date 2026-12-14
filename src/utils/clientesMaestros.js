@@ -28,3 +28,13 @@ export function cambiarVinculo(vinculos,alias,anterior,nuevo){
  const resto=vinculos.filter(v=>v.alias!==alias);
  return nuevo?[...resto,{alias,clienteId:nuevo}]:resto;
 }
+
+// Altas: solo la identidad de la base central. Ediciones: jamás reescribir
+// el nombre histórico ni convertir un alias en vínculo explícito por accidente.
+export function identidadFormularioCobro({clienteId='',clienteInicialId='',edicion=false,clientes=[],listo=false}={}){
+ if(edicion&&clienteId===clienteInicialId)return {};
+ if(!listo)throw Error('Esperá a que se confirme la base central de clientes.');
+ const cliente=clientes.find(c=>c.id===clienteId);
+ if(!cliente?.razonSocial?.trim())throw Error('Seleccioná un cliente válido de la base central.');
+ return edicion?{clienteMaestroId:cliente.id}:{clienteMaestroId:cliente.id,payee:cliente.razonSocial.trim()};
+}
