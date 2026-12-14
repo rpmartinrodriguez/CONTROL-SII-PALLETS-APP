@@ -18,7 +18,7 @@ import { exportarExcelCategorias, exportarPdfCategorias } from './pages/Exportar
 import { categoriasPagos } from './utils/balanceSemanal';
 import { usePagosReales } from './hooks/usePagosReales';
 import useClientesMaestros from './hooks/useClientesMaestros';
-import {claveCobro,nombreCobro} from './utils/clientesMaestros';
+import {claveCobro,nombreCobro,identidadFormularioCobro} from './utils/clientesMaestros';
 import {prepararCobroSeguro} from './utils/cobroSeguro';
 import useMediosCobro from './hooks/useMediosCobro';
 import SelectorMedioCobro from './components/SelectorMedioCobro';
@@ -299,13 +299,6 @@ export default function App() {
     const totalRealizados = useMemo(() => {
         return payItems.filter(i => i.status === 'paid').reduce((acc, i) => acc + (i.paidAmount || i.amount), 0);
     }, [payItems]);
-
-    const uniqueClients = useMemo(() => {
-        const clients = new Set();
-        const source = mode === 'wallet' ? walletItems : collectItems;
-        source.forEach(item => { if(item.payee) clients.add(item.payee.trim()); });
-        return Array.from(clients).sort();
-    }, [collectItems, walletItems, mode]);
 
     const checkAlerts = (allItems) => { 
         if(typeof Notification === 'undefined' || Notification.permission !== 'granted') return; 
@@ -982,10 +975,18 @@ export default function App() {
             subtype: newItem.subtype || 'cheque', category: newItem.category || 'others', status: newItem.status || 'pending', bank: newItem.bank || '' 
         };
         
-        if(mode==='collect'&&newItem.clienteMaestroId){
-            if(!maestroClientes.listo||!maestroClientes.clientes.some(c=>c.id===newItem.clienteMaestroId)){alert('El cliente maestro no está disponible. Revisá la selección antes de guardar.');return;}
-            itemData.clienteMaestroId=newItem.clienteMaestroId;
-        }else if(mode==='collect'&&editingId&&newItem.clienteMaestroId===''){itemData.clienteMaestroId=null;}
+        if(mode==='collect'){
+            try{
+                const identidad=identidadFormularioCobro({
+                    clienteId:newItem.clienteMaestroId||'',
+                    clienteInicialId:newItem.clienteInicialId||'',
+                    edicion:Boolean(editingId),clientes:maestroClientes.clientes,listo:maestroClientes.listo
+                });
+                // El nombre original de una factura histórica no se modifica.
+                delete itemData.payee;
+                Object.assign(itemData,identidad);
+            }catch(err){alert(err?.message||String(err));return;}
+        }
         if (editingId) { 
             await updateDoc(doc(db, targetCollection, 'main_list', 'items', editingId), { ...itemData, issueDate: newItem.issueDate, dueDate: newItem.dueDate, monthYear: newItem.monthYear || '' }); 
         } else { 
@@ -1030,13 +1031,14 @@ export default function App() {
     };
 
     const handleEditAction = (item) => {
+        const clienteActual=mode==='collect'?(item.clienteMaestroId||item._siiClienteId||cobrosConCliente.find(c=>c.id===item.id)?._siiClienteId||''):'';
         setNewItem({ 
             number: item.number || '', 
             issueDate: item.issueDate || '', 
             dueDate: item.dueDate || '', 
             amount: item.amount, 
             payee: item.payee, 
-            ...(mode==='collect'&&item.clienteMaestroId?{clienteMaestroId:item.clienteMaestroId}:{}),
+            ...(mode==='collect'?{clienteMaestroId:clienteActual,clienteInicialId:clienteActual}:{}),
             paidAmount: item.paidAmount || 0, 
             subtype: item.subtype || (mode === 'collect' ? 'invoice' : 'cheque'), 
             category: item.category || 'others', 
@@ -1418,7 +1420,6 @@ export default function App() {
                         setNewItem={setNewItem}
                         handleAdd={handleAddAction}
                         banks={banks}
-                        uniqueClients={uniqueClients}
                         getDays={getDays}
                         markFullPayment={markFullPaymentAction}
                         markPartialPayment={markPartialPaymentAction}

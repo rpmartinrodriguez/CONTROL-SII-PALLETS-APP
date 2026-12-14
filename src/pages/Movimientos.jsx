@@ -17,7 +17,7 @@ import {nombreMedioCobro} from '../utils/gestionarCobros';
 export default function Movimientos({
     mode, theme, payTab, setPayTab, totalRealizados, balanceData, dashboardData, activeFilter, setActiveFilter,
     triggerMainReport, showAddForm, setShowAddForm, setEditingId, editingId, newItem, setNewItem, handleAdd, banks,
-    uniqueClients, getDays, markFullPayment, markPartialPayment, setHistoryModal, anularCobro, operandoCobro, avisoCobro, deleteItem, handleEdit,
+    getDays, markFullPayment, markPartialPayment, setHistoryModal, anularCobro, operandoCobro, avisoCobro, deleteItem, handleEdit,
     groupedView, expandedGroups, setExpandedGroups, triggerClientReport, selectedDateFilter, setSelectedDateFilter,
     newBank, setNewBank, addBank, deleteBank, collectItems = [],maestroClientes,online=true
 }) {
@@ -420,34 +420,32 @@ export default function Movimientos({
                                     />
                                 </div>
                             </>
+                        ) : mode==='collect' ? (
+                            <div className="space-y-1">
+                                <label htmlFor="sii-cliente-central" className="block text-xs font-bold text-slate-600">Cliente de la base central</label>
+                                <select id="sii-cliente-central" aria-label="Cliente de la base central"
+                                    required={!editingId||Boolean(newItem.clienteInicialId)}
+                                    disabled={!maestroClientes?.listo||!online}
+                                    value={newItem.clienteMaestroId||''}
+                                    onChange={e=>{const id=e.target.value;setNewItem(v=>({...v,clienteMaestroId:id}));}}
+                                    className="w-full p-3 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="" disabled={!editingId||Boolean(newItem.clienteInicialId)}>{editingId&&!newItem.clienteInicialId?'Registro anterior sin vincular':'Seleccionar cliente'}</option>
+                                    {newItem.clienteMaestroId&&!maestroClientes?.clientes.some(c=>c.id===newItem.clienteMaestroId)&&<option value={newItem.clienteMaestroId}>Cliente vinculado no disponible</option>}
+                                    {maestroClientes?.clientes.map(c=><option key={c.id} value={c.id}>{c.razonSocial}{c.cuit?' · '+c.cuit:''}</option>)}
+                                </select>
+                                {!maestroClientes?.listo||!online?<p role="status" className="text-xs text-amber-800">{maestroClientes?.error||'Esperando conexión y confirmación de la base de clientes.'}</p>:null}
+                                {editingId?<p className="text-xs text-slate-500">Nombre original del comprobante: {newItem.payee||'Sin nombre'}. Se conserva al editar.</p>:
+                                <p className="text-xs text-slate-500">Si el cliente no figura, crealo primero en Cotizaciones.</p>}
+                            </div>
                         ) : (
                             <div>
-                                <input 
-                                    list={mode === 'collect' ? "clientsSuggestions" : ""} 
-                                    className="w-full p-3 bg-gray-50 rounded-lg border focus:ring-2 focus:ring-blue-500 outline-none" 
-                                    placeholder={mode === 'pay' ? "Beneficiario" : "Cliente"} 
-                                    value={newItem.payee} 
-                                    onChange={e=>setNewItem({...newItem, payee:e.target.value})} 
-                                    required 
+                                <input
+                                    className="w-full p-3 bg-gray-50 rounded-lg border focus:ring-2 focus:ring-blue-500 outline-none"
+                                    placeholder={mode === 'pay' ? "Beneficiario" : "Cliente"}
+                                    value={newItem.payee}
+                                    onChange={e=>setNewItem({...newItem,payee:e.target.value})}
+                                    required
                                 />
-                                {mode==='collect'&&maestroClientes&&<label className="block mt-2">
-                                    <span className="text-xs font-bold text-slate-600">Cliente de la base central</span>
-                                    <select aria-label="Cliente de la base central" disabled={!maestroClientes.listo||!online} value={newItem.clienteMaestroId||''}
-                                        onChange={e=>{const id=e.target.value;const c=maestroClientes.clientes.find(x=>x.id===id);setNewItem(v=>({...v,clienteMaestroId:id,payee:editingId?v.payee:(c?.razonSocial||v.payee)}));}}
-                                        className="w-full p-2 border rounded-lg text-sm bg-white mt-1">
-                                        <option value="">Sin selección explícita</option>
-                                        {newItem.clienteMaestroId&&!maestroClientes.clientes.some(c=>c.id===newItem.clienteMaestroId)&&<option value={newItem.clienteMaestroId}>Cliente no disponible</option>}
-                                        {maestroClientes.clientes.map(c=><option key={c.id} value={c.id}>{c.razonSocial}{c.cuit?' · '+c.cuit:''}</option>)}
-                                    </select>
-                                    <span className="text-[11px] text-slate-500">Al editar, se conserva el nombre original. Para nuevos registros elegí el cliente de la lista.</span>
-                                </label>}
-                                {mode === 'collect' && (
-                                    <datalist id="clientsSuggestions">
-                                        {uniqueClients.map(client => (
-                                            <option key={client} value={client} />
-                                        ))}
-                                    </datalist>
-                                )}
                             </div>
                         )}
                         <div className="flex gap-3">
@@ -521,8 +519,9 @@ export default function Movimientos({
                             </div>
                         )}
                         <button 
-                            type="submit" 
-                            className={`w-full ${theme.btn} text-white p-3 rounded-lg font-bold mt-2`}
+                            type="submit"
+                            disabled={mode==='collect'&&(!online||(!editingId&&(!maestroClientes?.listo||!newItem.clienteMaestroId))||(editingId&&newItem.clienteMaestroId!==newItem.clienteInicialId&&!maestroClientes?.listo))}
+                            className={`w-full ${theme.btn} text-white p-3 rounded-lg font-bold mt-2 disabled:opacity-50 disabled:cursor-not-allowed`}
                         >
                             Guardar
                         </button>
