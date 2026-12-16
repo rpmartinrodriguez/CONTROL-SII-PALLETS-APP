@@ -80,14 +80,14 @@ test('editar importe de un movimiento recalcula abonado y saldo sin alterar el t
   assert.equal(original.paidAmount,1200);
   assert.equal(original.amount,1200);
 });
-test('editar importe del último movimiento actualiza paymentDetails y conserva estado saldado cuando corresponde',()=>{
+test('editar importe del último movimiento actualiza paymentDetails y recalcula el estado',()=>{
   const original=factura();
   const change=corregirMovimientoCobro(original,1,original.paymentHistory[1],
-    {method:'cheque',proof:'CH2',amount:700},'UID','2026-12-16T12:00:00Z');
-  assert.equal(change.paymentHistory[1].amount,700);
-  assert.equal(change.paymentDetails.amount,700);
-  assert.equal(change.paidAmount,1200);
-  assert.equal(change.status,'paid');
+    {method:'cheque',proof:'CH2',amount:600},'UID','2026-12-16T12:00:00Z');
+  assert.equal(change.paymentHistory[1].amount,600);
+  assert.equal(change.paymentDetails.amount,600);
+  assert.equal(change.paidAmount,1100);
+  assert.equal(change.status,'partial');
   assert.equal(original.paidAmount,1200);
 });
 test('no permite importe cero, negativo ni que el total abonado supere la factura',()=>{
@@ -99,7 +99,7 @@ test('no permite importe cero, negativo ni que el total abonado supere la factur
   assert.throws(()=>corregirMovimientoCobro(original,0,original.paymentHistory[0],
     {method:'transfer',proof:'',amount:501}),/supera el total original/);
 });
-test('al corregir el importe se recalcula correctamente una factura parcial',()=>{
+test('al corregir el importe de una factura parcial recalcula el saldo',()=>{
   const parcial={...factura(),status:'partial',paidAmount:500,
     paymentHistory:[{amount:500,method:'cash',proof:'P',date:'2026-12-01T12:00:00Z'}]};
   const change=corregirMovimientoCobro(parcial,0,parcial.paymentHistory[0],
@@ -107,8 +107,4 @@ test('al corregir el importe se recalcula correctamente una factura parcial',()=
   assert.equal(change.paidAmount,400);
   assert.equal(change.status,'partial');
   assert.equal(change.paymentDetails.amount,400);
-  const cero=corregirMovimientoCobro(parcial,0,parcial.paymentHistory[0],
-    {method:'cash',proof:'P',amount:0},'UID','2026-12-16T12:00:00Z');
-  assert.equal(cero.paidAmount,0);
-  assert.equal(cero.status,'pending');
 });

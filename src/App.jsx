@@ -1124,10 +1124,10 @@ export default function App() {
         const pago=item.paymentHistory?.[indice];
         if(!pago)return;
         setEdicionCobro({
-            id:item.id,numero:item.number||'',payee:item.payee||'',indice,
+            id:item.id,numero:item.number||'',payee:item.payee||'',indice,totalFactura:item.amount,
             anterior:{date:pago.date,amount:pago.amount,method:pago.method,proof:pago.proof||''},
             method:pago.method||'transfer',proof:String(pago.proof||''),
-            amount:Number(pago.amount).toFixed(2)
+            amount:Number(pago.amount||0).toFixed(2)
         });
         setErrorCobro('');
     };
@@ -1571,7 +1571,7 @@ export default function App() {
                     <div>
                         <h3 className="font-black text-lg text-slate-900">Editar cobro registrado</h3>
                         <p className="text-sm text-slate-600 mt-1">{edicionCobro.payee} · Factura {edicionCobro.numero}</p>
-                        <p className="text-xs text-slate-500 mt-1">Factura: {formatMoney(historialMostrado?.amount??0)} · El saldo se recalcula al guardar.</p>
+                        <p className="text-xs text-slate-500 mt-1">Total de la factura: {formatMoney(edicionCobro.totalFactura)} · El saldo se recalcula al guardar.</p>
                     </div>
                     <label className="block text-sm font-bold text-slate-700">Importe del cobro
                         <input type="number" inputMode="decimal" min="0.01" step="0.01" required

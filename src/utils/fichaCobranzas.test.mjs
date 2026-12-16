@@ -112,7 +112,7 @@ test('separación de cobros vigentes, anulaciones y correcciones de medio',()=>{
     historialAnulacionesCobro:[{fecha:'2026-11-30T11:00:00.000Z',importeAnulado:300,
       pagos:[{date:'2026-11-25',amount:300,method:'cash'}]}],
     historialCorreccionesCobro:[{fecha:'2026-12-02T10:00:00.000Z',importe:2000,
-      antes:{method:'cash'},despues:{method:'transfer'}}]};
+      antes:{amount:2000,method:'cash'},despues:{amount:1750,method:'transfer'}}]};
   const ficha=crearFichaClienteCobros([invoice],'DOMVIL SA',hoy);
   const doc=ficha.documentos[0];
   assert.equal(doc.detalle.length,1,'Solo se muestran los pagos vigentes');
@@ -123,6 +123,8 @@ test('separación de cobros vigentes, anulaciones y correcciones de medio',()=>{
   assert.equal(doc.auditoria.correcciones[0].medioAnterior,'Efectivo');
   assert.equal(doc.auditoria.correcciones[0].medioNuevo,'Transferencia');
   assert.equal(doc.auditoria.correcciones[0].importeCentavos,200000);
+  assert.equal(doc.auditoria.correcciones[0].importeAnteriorCentavos,200000);
+  assert.equal(doc.auditoria.correcciones[0].importeNuevoCentavos,175000);
   const ui=readFileSync(new URL('../components/FichaCobranzas360.jsx',import.meta.url),'utf8');
   assert.match(ui,/d\.auditoria\.anulaciones\.map/);
   assert.match(ui,/d\.auditoria\.correcciones\.map/);
