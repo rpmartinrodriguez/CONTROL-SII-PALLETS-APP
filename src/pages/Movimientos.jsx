@@ -173,7 +173,7 @@ export default function Movimientos({
                 {mode === 'collect' && isPaid && <div className="flex justify-end border-t border-slate-100 pt-3">
                     <button type="button" disabled={operandoCobro} onClick={()=>anularCobro(item)}
                         className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-extrabold text-rose-800 hover:bg-rose-100 disabled:opacity-50">
-                        Anular cobro
+                        Anular todos los cobros de esta factura
                     </button>
                 </div>}
                 {/* Detalle Integrado Cancelaciones Parciales */}

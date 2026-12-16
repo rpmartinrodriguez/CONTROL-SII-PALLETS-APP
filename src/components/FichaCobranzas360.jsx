@@ -156,7 +156,7 @@ export default function FichaCobranzas360({
                         </p>)}
                         {d.auditoria.correcciones.map((a,j)=><p key={'c'+j}>
                           <strong>Corrección · {fechaAR(a.fecha)}</strong>
-                          <span>{a.medioAnterior} → {a.medioNuevo} · {pesosCentavos(a.importeCentavos)}</span>
+                          <span>{a.medioAnterior} → {a.medioNuevo} · {pesosCentavos(a.importeAnteriorCentavos)} → {pesosCentavos(a.importeNuevoCentavos)}</span>
                         </p>)}
                       </div>
                     </details>}
@@ -174,7 +174,7 @@ export default function FichaCobranzas360({
                       <IconPencil className="w-4 h-4"/> Editar
                     </button>
                     {d.saldado&&<button type="button" className="is-danger" disabled={!online||operandoCobro}
-                      onClick={()=>accion(onAnular,d.item)}>Anular cobro</button>}
+                      onClick={()=>accion(onAnular,d.item)}>Anular todos los cobros</button>}
                   </div>
                 </article>;
               })}
