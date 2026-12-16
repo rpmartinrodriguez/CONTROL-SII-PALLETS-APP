@@ -27,7 +27,9 @@ const auditoriaCobros=item=>({
       fecha:fechaString(r.fecha),
       medioAnterior:nombreMedioCobro(r.antes?.method||''),
       medioNuevo:nombreMedioCobro(r.despues?.method||''),
-      importeCentavos:centavos(r.importe)
+      importeCentavos:centavos(r.importe),
+      importeAnteriorCentavos:centavos(r.antes?.amount??r.importe),
+      importeNuevoCentavos:centavos(r.despues?.amount??r.importe)
     }))
 });
 export function crearFichaClienteCobros(comprobantes=[],clave='',hoy=hoyArgentinaISO()){

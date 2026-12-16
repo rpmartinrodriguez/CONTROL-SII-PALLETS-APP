@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {anularCobrosDeFactura,corregirMedioCobro,nombreMedioCobro,agregarMedioManual,mediosDisponibles,esMedioCobroValido} from './gestionarCobros.js';
+import {anularCobrosDeFactura,corregirMedioCobro,corregirMovimientoCobro,nombreMedioCobro,agregarMedioManual,mediosDisponibles,esMedioCobroValido} from './gestionarCobros.js';
 
 const factura=()=>({
   id:'invoice-9',type:'collect',status:'paid',amount:1200,paidAmount:1200,
@@ -63,4 +63,48 @@ test('Retenciones y medios manuales conservan nombre histórico y evitan duplica
  const original=factura(),cambio=corregirMedioCobro(original,0,original.paymentHistory[0],{method:a.id,proof:'R'});
  assert.equal(cambio.paymentHistory[0].method,a.id);assert.equal(cambio.paymentHistory[0].amount,500);
  assert.throws(()=>agregarMedioManual([],'  '),/válido/);
+});
+
+
+test('editar importe de un movimiento recalcula abonado y saldo sin alterar el total original',()=>{
+  const original=factura();
+  const change=corregirMovimientoCobro(original,0,original.paymentHistory[0],
+    {method:'transfer',proof:'T1',amount:'300.00'},'UID','2026-12-16T12:00:00Z');
+  assert.equal(change.paymentHistory[0].amount,300);
+  assert.equal(change.paidAmount,1000);
+  assert.equal(change.status,'partial');
+  assert.equal(change.paymentDetails.amount,700);
+  assert.equal(change.historialCorreccionesCobro[0].antes.amount,500);
+  assert.equal(change.historialCorreccionesCobro[0].despues.amount,300);
+  assert.equal(change.historialCorreccionesCobro[0].diferenciaImporte,-200);
+  assert.equal(original.paidAmount,1200);
+  assert.equal(original.amount,1200);
+});
+test('editar importe del último movimiento actualiza paymentDetails y recalcula el estado',()=>{
+  const original=factura();
+  const change=corregirMovimientoCobro(original,1,original.paymentHistory[1],
+    {method:'cheque',proof:'CH2',amount:600},'UID','2026-12-16T12:00:00Z');
+  assert.equal(change.paymentHistory[1].amount,600);
+  assert.equal(change.paymentDetails.amount,600);
+  assert.equal(change.paidAmount,1100);
+  assert.equal(change.status,'partial');
+  assert.equal(original.paidAmount,1200);
+});
+test('no permite importe cero, negativo ni que el total abonado supere la factura',()=>{
+  const original=factura();
+  assert.throws(()=>corregirMovimientoCobro(original,0,original.paymentHistory[0],
+    {method:'transfer',proof:'',amount:0}),/mayor a cero/);
+  assert.throws(()=>corregirMovimientoCobro(original,0,original.paymentHistory[0],
+    {method:'transfer',proof:'',amount:-10}),/mayor a cero/);
+  assert.throws(()=>corregirMovimientoCobro(original,0,original.paymentHistory[0],
+    {method:'transfer',proof:'',amount:501}),/supera el total original/);
+});
+test('al corregir el importe de una factura parcial recalcula el saldo',()=>{
+  const parcial={...factura(),status:'partial',paidAmount:500,
+    paymentHistory:[{amount:500,method:'cash',proof:'P',date:'2026-12-01T12:00:00Z'}]};
+  const change=corregirMovimientoCobro(parcial,0,parcial.paymentHistory[0],
+    {method:'cash',proof:'P',amount:400},'UID','2026-12-16T12:00:00Z');
+  assert.equal(change.paidAmount,400);
+  assert.equal(change.status,'partial');
+  assert.equal(change.paymentDetails.amount,400);
 });

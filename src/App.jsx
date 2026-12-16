@@ -35,7 +35,7 @@ const TransferenciaFirestore = lazy(() => import('./pages/TransferenciaFirestore
 import { conectarBasesOriginales } from './utils/conectarFirebaseOriginales';
 import { solicitarChequeoPush } from './utils/pushClient';
 import { exigirConexion } from './utils/offlineGuard';
-import { anularCobrosDeFactura, corregirMedioCobro, nombreMedioCobro } from './utils/gestionarCobros';
+import { anularCobrosDeFactura, corregirMovimientoCobro, nombreMedioCobro } from './utils/gestionarCobros';
 import { abrirVisorImpresion } from './utils/visorImpresion';
 
 const LOGIN_REQUIRED=import.meta.env.VITE_SII_LOGIN_REQUIRED==='true';
@@ -1124,19 +1124,27 @@ export default function App() {
         const pago=item.paymentHistory?.[indice];
         if(!pago)return;
         setEdicionCobro({
-            id:item.id,numero:item.number||'',payee:item.payee||'',indice,
+            id:item.id,numero:item.number||'',payee:item.payee||'',indice,totalFactura:item.amount,
             anterior:{date:pago.date,amount:pago.amount,method:pago.method,proof:pago.proof||''},
-            method:pago.method||'transfer',proof:String(pago.proof||'')
+            method:pago.method||'transfer',proof:String(pago.proof||''),
+            amount:Number(pago.amount||0).toFixed(2)
         });
         setErrorCobro('');
     };
     const guardarEdicionCobro = async () => {
         if(!exigirConexion('corregir un cobro'))return;
         if(!edicionCobro || operandoCobro)return;
+        const importeNuevoCentavos=Math.round(Number(edicionCobro.amount)*100);
+        const importeAnteriorCentavos=Math.round(Number(edicionCobro.anterior.amount)*100);
+        if(!Number.isSafeInteger(importeNuevoCentavos)||importeNuevoCentavos<=0){
+            setErrorCobro('Ingresá un importe mayor a cero.');
+            return;
+        }
         if(edicionCobro.method===edicionCobro.anterior.method &&
-            edicionCobro.proof.trim()===String(edicionCobro.anterior.proof||'').trim()){
+            edicionCobro.proof.trim()===String(edicionCobro.anterior.proof||'').trim() &&
+            importeNuevoCentavos===importeAnteriorCentavos){
             setEdicionCobro(null);
-            setAvisoCobro({tipo:'ok',mensaje:'No había cambios para guardar en el medio de cobro.'});
+            setAvisoCobro({tipo:'ok',mensaje:'No había cambios para guardar en el cobro.'});
             return;
         }
         setOperandoCobro(true);setErrorCobro('');
@@ -1145,14 +1153,14 @@ export default function App() {
             await runTransaction(db,async tx=>{
                 const snapshot=await tx.get(ref);
                 if(!snapshot.exists())throw Error('La factura ya no existe.');
-                const cambios=corregirMedioCobro(snapshot.data(),edicionCobro.indice,
-                    edicionCobro.anterior,{method:edicionCobro.method,proof:edicionCobro.proof},
-                    auth.currentUser?.uid||'');
+                const cambios=corregirMovimientoCobro(snapshot.data(),edicionCobro.indice,
+                    edicionCobro.anterior,{method:edicionCobro.method,proof:edicionCobro.proof,
+                        amount:importeNuevoCentavos/100},auth.currentUser?.uid||'');
                 tx.update(ref,cambios);
             });
             setEdicionCobro(null);
-            setAvisoCobro({tipo:'ok',mensaje:'Medio de cobro actualizado en la factura '+
-                (edicionCobro.numero||'')+' sin modificar el saldo ni enviar notificaciones.'});
+            setAvisoCobro({tipo:'ok',mensaje:'Cobro actualizado en la factura '+
+                (edicionCobro.numero||'')+'. Se recalcularon el total abonado y el saldo. No se enviaron notificaciones.'});
         }catch(err){setErrorCobro('No se pudo corregir el cobro: '+(err?.message||String(err)));}
         finally{setOperandoCobro(false);}
     };
@@ -1528,7 +1536,7 @@ export default function App() {
                                             {historialMostrado.type==='collect' && <button type="button" disabled={operandoCobro}
                                                 onClick={()=>abrirEdicionCobro(historialMostrado,i)}
                                                 className="rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100 disabled:opacity-40">
-                                                Editar medio
+                                                Editar cobro
                                             </button>}
                                         </div>
                                     </div>
@@ -1547,7 +1555,7 @@ export default function App() {
                         {historialMostrado.type==='collect'&&historialMostrado.status==='paid'&&
                             <button type="button" disabled={operandoCobro} onClick={()=>anularCobroAction(historialMostrado)}
                                 className="w-full mt-4 px-4 py-3 rounded-xl border border-rose-300 bg-rose-50 font-bold text-sm text-rose-800 hover:bg-rose-100 disabled:opacity-50">
-                                Anular cobro y volver a pendiente
+                                Anular todos los cobros y volver a pendiente
                             </button>}
                         {errorCobro&&<p role="alert" className="text-xs text-rose-800 bg-rose-50 p-3 mt-3 rounded-lg">{errorCobro}</p>}
                         <div className="mt-6">
@@ -1558,13 +1566,19 @@ export default function App() {
             )}
 
             {edicionCobro&&<div className="fixed inset-0 bg-slate-950/60 z-[80] flex items-center justify-center p-3">
-                <section role="dialog" aria-modal="true" aria-label="Editar medio del cobro"
+                <section role="dialog" aria-modal="true" aria-label="Editar importe y datos del cobro"
                     className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl space-y-4">
                     <div>
                         <h3 className="font-black text-lg text-slate-900">Editar cobro registrado</h3>
                         <p className="text-sm text-slate-600 mt-1">{edicionCobro.payee} · Factura {edicionCobro.numero}</p>
-                        <p className="text-xs text-slate-500 mt-1">Importe original: {formatMoney(edicionCobro.anterior.amount)} · No se modifica el saldo.</p>
+                        <p className="text-xs text-slate-500 mt-1">Total de la factura: {formatMoney(edicionCobro.totalFactura)} · El saldo se recalcula al guardar.</p>
                     </div>
+                    <label className="block text-sm font-bold text-slate-700">Importe del cobro
+                        <input type="number" inputMode="decimal" min="0.01" step="0.01" required
+                            value={edicionCobro.amount}
+                            onChange={e=>setEdicionCobro(v=>({...v,amount:e.target.value}))}
+                            className="block w-full mt-2 bg-white rounded-xl border border-slate-300 p-3"/>
+                    </label>
                     <div className="space-y-2"><p className="text-sm font-bold text-slate-700">Medio de cobro</p>
                         <SelectorMedioCobro valor={edicionCobro.method} catalogo={catalogoMedios} disabled={operandoCobro}
                             onChange={method=>setEdicionCobro(v=>v?({...v,method}):v)}/>
@@ -1574,7 +1588,7 @@ export default function App() {
                             onChange={e=>setEdicionCobro(v=>({...v,proof:e.target.value}))}
                             className="block w-full mt-2 bg-white rounded-xl border border-slate-300 p-3"/>
                     </label>
-                    <p className="text-xs text-slate-500">Se guarda constancia de la corrección. No se genera ninguna notificación push.</p>
+                    <p className="text-xs text-slate-500">La diferencia se suma o resta del total abonado. No podrás superar el importe original de la factura. Se guarda auditoría y no se envían notificaciones push.</p>
                     {errorCobro&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{errorCobro}</p>}
                     <div className="flex gap-2">
                         <button type="button" disabled={operandoCobro} onClick={()=>{setEdicionCobro(null);setErrorCobro('');}}

@@ -57,7 +57,7 @@ export function anularCobrosDeFactura(factura,usuario='',fecha=new Date().toISOS
   };
 }
 
-export function corregirMedioCobro(factura,indice,anterior,nuevo,usuario='',fecha=new Date().toISOString()){
+export function corregirMovimientoCobro(factura,indice,anterior,nuevo,usuario='',fecha=new Date().toISOString()){
   if(!factura)throw Error('No se encontró la factura.');
   const pagos=Array.isArray(factura.paymentHistory)?factura.paymentHistory:[];
   if(!Number.isSafeInteger(indice)||indice<0||indice>=pagos.length){
@@ -68,20 +68,55 @@ export function corregirMedioCobro(factura,indice,anterior,nuevo,usuario='',fech
     registrado.method!==anterior.method || String(registrado.proof||'')!==String(anterior.proof||'')){
     throw Error('Este cobro cambió desde otro equipo. Volvé a abrir el historial.');
   }
-  if(!esMedioCobroValido(nuevo.method)&&nuevo.method!==registrado.method)throw Error('Seleccioná un medio de cobro válido.');
-  const proof=String(nuevo.proof||'').trim().slice(0,180);
-  const updated={...registrado,method:nuevo.method,proof};
+  const method=nuevo.method??registrado.method;
+  if(!esMedioCobroValido(method)&&method!==registrado.method)throw Error('Seleccioná un medio de cobro válido.');
+  const proof=String(nuevo.proof??registrado.proof??'').trim().slice(0,180);
+  const editarImporte=Object.prototype.hasOwnProperty.call(nuevo,'amount');
+  const importeAnteriorCentavos=Math.round(Number(registrado.amount)*100);
+  const importeNuevoCentavos=editarImporte?Math.round(Number(nuevo.amount)*100):importeAnteriorCentavos;
+  if(!Number.isSafeInteger(importeNuevoCentavos)||importeNuevoCentavos<=0){
+    throw Error('El importe del cobro debe ser mayor a cero y tener un valor válido.');
+  }
+  const updated={...registrado,amount:importeNuevoCentavos/100,method,proof};
   const historial=pagos.map((p,i)=>i===indice?updated:p);
   const cambios=Array.isArray(factura.historialCorreccionesCobro)?factura.historialCorreccionesCobro:[];
   const last=historial[historial.length-1];
-  return {
+  const resultado={
     paymentHistory:historial,
     paymentDetails:last||null,
     historialCorreccionesCobro:[...cambios,{
       fecha,usuario,indice,fechaCobro:registrado.date,importe:registrado.amount,
-      antes:{method:registrado.method,proof:registrado.proof||''},
-      despues:{method:updated.method,proof:updated.proof}
+      antes:{amount:registrado.amount,method:registrado.method,proof:registrado.proof||''},
+      despues:{amount:updated.amount,method:updated.method,proof:updated.proof},
+      diferenciaImporte:updated.amount-Number(registrado.amount||0)
     }],
     cobrosActualizadosEn:fecha
   };
+  if(editarImporte){
+    const totalCentavos=Math.round(Number(factura.amount)*100);
+    if(!Number.isSafeInteger(totalCentavos)||totalCentavos<=0){
+      throw Error('No se pudo verificar el importe original de la factura.');
+    }
+    const tieneAbonado=factura.paidAmount!==undefined&&factura.paidAmount!==null&&factura.paidAmount!=='';
+    const abonadoActualCentavos=tieneAbonado
+      ?Math.round(Number(factura.paidAmount)*100)
+      :pagos.reduce((s,p)=>s+Math.round(Number(p.amount||0)*100),0);
+    if(!Number.isSafeInteger(abonadoActualCentavos)||abonadoActualCentavos<0){
+      throw Error('No se pudo verificar el total abonado de la factura.');
+    }
+    const abonadoNuevoCentavos=abonadoActualCentavos+importeNuevoCentavos-importeAnteriorCentavos;
+    if(abonadoNuevoCentavos<0){
+      throw Error('El nuevo importe dejaría el total abonado por debajo de cero.');
+    }
+    if(abonadoNuevoCentavos>totalCentavos){
+      throw Error('El nuevo importe supera el total original de la factura. Revisá el saldo disponible.');
+    }
+    resultado.paidAmount=abonadoNuevoCentavos/100;
+    resultado.status=abonadoNuevoCentavos===0?'pending':
+      abonadoNuevoCentavos>=totalCentavos?'paid':'partial';
+  }
+  return resultado;
 }
+
+// Compatibilidad con llamadas y pruebas anteriores: ahora también admite editar el importe.
+export const corregirMedioCobro=corregirMovimientoCobro;
